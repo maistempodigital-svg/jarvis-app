@@ -39,6 +39,7 @@ const trocas = [
     'const VOZES_CLAUDE = [["buttery", "Voz 1"], ["rounded", "Voz 2"], ["glassy", "Voz 3"], ["airy", "Voz 4"]];\nconst vozesMotor = () => window.JARVIS_MOTOR ? window.JARVIS_MOTOR.vozes() : VOZES_CLAUDE.map(([v, n]) => [v, n, "Voz natural do Claude"]);'],
   ["mostra as vozes do motor em Ajustes", 'VOZES_CLAUDE.map(([v, n]) => item("claude:" + v, n, "Voz natural do Claude"))', 'vozesMotor().map(([v, n, s]) => item("claude:" + v, n, s))'],
   ["só vozes do Brasil no computador", "filter((v) => /^pt/i.test(v.lang))", "filter((v) => /^pt[-_]br/i.test(v.lang))"],
+  ["app nativo: sem faixa de instalar na tela inicial", "function mostrarFaixa() { try { return ", "function mostrarFaixa() { try { if (window.JARVIS_MOTOR) return false; return "],
   ["bloco Motor do Jarvis em Ajustes", "  ${blocoVozes()}", '  ${window.JARVIS_MOTOR ? window.JARVIS_MOTOR.blocoAjustes() : ""}\n  ${blocoVozes()}'],
 ];
 for (const [nome, de, para] of trocas) {

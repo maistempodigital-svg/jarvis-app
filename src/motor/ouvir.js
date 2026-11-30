@@ -1,8 +1,9 @@
 // Microfone: transforma a fala do Adriano em texto. Grátis.
-//  - Celular: reconhecimento de voz do próprio Android (Google), em pt-BR.
+//  - Celular: "Ouvido" próprio (plugins/ouvido): ouve enquanto o botão está apertado,
+//    sem bipe e sem cortar nas pausas, mostrando o texto ao vivo.
 //  - Navegador (Chrome no notebook): reconhecimento de voz do Chrome.
 //  - Programa do Windows: ditado do próprio Windows (tecla Windows + H) numa caixinha.
-import { SpeechRecognition } from "@capacitor-community/speech-recognition";
+import { Ouvido } from "capacitor-ouvido-agk";
 import { ehAndroid, ehPC } from "./plataforma.js";
 
 const finais = new Set();
@@ -11,23 +12,29 @@ function erro(code, message) { const e = new Error(message); e.code = code; retu
 
 let ultimoParcial = "", reconWeb = null, caixa = null, fimWeb = null, fimPC = null;
 
+/* legenda ao vivo do que o Adriano está falando */
+let legenda = null;
+function mostrarLegenda(t) {
+  if (!legenda) { legenda = document.createElement("div"); legenda.className = "jm-legenda"; document.body.appendChild(legenda); }
+  legenda.textContent = t || "Pode falar…";
+}
+function tirarLegenda() { if (legenda) { legenda.remove(); legenda = null; } }
+
+let ouvintesAndroid = [];
 async function iniciarAndroid() {
-  const p = await SpeechRecognition.checkPermissions().catch(() => ({}));
-  if (p.speechRecognition !== "granted") {
-    const r = await SpeechRecognition.requestPermissions().catch(() => ({}));
-    if (r.speechRecognition !== "granted") throw erro("not_granted", "microfone recusado");
-  }
-  ultimoParcial = "";
-  await SpeechRecognition.removeAllListeners().catch(() => {});
-  await SpeechRecognition.addListener("partialResults", (d) => { if (d && d.matches && d.matches[0]) ultimoParcial = d.matches[0]; });
-  SpeechRecognition.start({ language: "pt-BR", maxResults: 1, partialResults: true, popup: false })
-    .then((r) => { if (r && r.matches && r.matches[0]) ultimoParcial = r.matches[0]; })
-    .catch(() => {});
+  ouvintesAndroid.forEach((h) => h.remove && h.remove()); ouvintesAndroid = [];
+  ouvintesAndroid.push(await Ouvido.addListener("parcial", (d) => mostrarLegenda(d && d.texto)));
+  ouvintesAndroid.push(await Ouvido.addListener("erro", () => mostrarLegenda("Não entendi, pode repetir…")));
+  mostrarLegenda("");
+  try { await Ouvido.iniciar(); }
+  catch (e) { tirarLegenda(); throw erro(e.code === "not_granted" || /recusado/.test(e.message || "") ? "not_granted" : "sem_microfone", e.message); }
 }
 async function pararAndroid() {
-  await SpeechRecognition.stop().catch(() => {});
-  await new Promise((r) => setTimeout(r, 350)); // espera o último pedaço chegar
-  emitir(ultimoParcial); ultimoParcial = "";
+  let texto = "";
+  try { texto = ((await Ouvido.parar()) || {}).texto || ""; } catch (e) {}
+  tirarLegenda();
+  ouvintesAndroid.forEach((h) => h.remove && h.remove()); ouvintesAndroid = [];
+  emitir(texto);
 }
 
 function iniciarWeb() {

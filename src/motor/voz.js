@@ -85,6 +85,8 @@ export async function falar(texto, opcoes = {}) {
       return;
     }
     const voz = todasPiper().find((v) => v.id === id) || VOZES_PIPER[0];
+    // voz offline ainda baixando: fala já com a voz do aparelho (não deixa o Adriano esperando em silêncio)
+    if (!(await vozBaixada(voz))) { await falarReserva(texto); return; }
     const partes = frases(texto);
     try {
       // gera a próxima frase enquanto a atual toca (começa a falar mais rápido)

@@ -12,12 +12,12 @@
     "pc:exe": "npm run build && electron-builder --win portable --publish never"
   },
   "dependencies": {
-    "@capacitor-community/speech-recognition": "7.0.1",
     "@capacitor-community/text-to-speech": "8.0.2",
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@capgo/capacitor-updater": "^8.54.2",
     "adm-zip": "^0.5.16",
+    "capacitor-ouvido-agk": "file:plugins/ouvido",
     "capacitor-secure-storage-plugin": "0.14.2"
   },
   "devDependencies": {
@@ -41,7 +41,8 @@
       "!node_modules/@capacitor/**",
       "!node_modules/@capacitor-community/**",
       "!node_modules/@capgo/**",
-      "!node_modules/capacitor-secure-storage-plugin/**"
+      "!node_modules/capacitor-secure-storage-plugin/**",
+      "!node_modules/capacitor-ouvido-agk/**"
     ],
     "win": {
       "target": "portable",
