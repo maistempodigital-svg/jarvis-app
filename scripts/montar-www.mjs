@@ -6,8 +6,9 @@
 import { build } from "esbuild";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 
-const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const www = path.join(raiz, "www");
 const pac = JSON.parse(fs.readFileSync(path.join(raiz, "package.json"), "utf8"));
 const versao = process.env.VERSAO || pac.version;

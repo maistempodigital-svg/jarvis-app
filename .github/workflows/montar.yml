@@ -22,7 +22,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
-      - uses: android-actions/setup-android@v3
+      - name: Preparar pasta de registros
+        run: mkdir -p registros && echo "sdk.dir=$ANDROID_HOME" && ls "$ANDROID_HOME" | head
       - name: Montar as telas
         run: |
           mkdir -p registros
@@ -57,10 +58,11 @@ jobs:
         if: failure()
         run: |
           git config user.name "Jarvis (montagem)"; git config user.email "jarvis@agkvendas.com"
-          git fetch origin registros:registros 2>/dev/null || true
-          cp -r registros /tmp/reg; git checkout -B registros; git rm -rq --cached . >/dev/null 2>&1 || true
-          rm -rf ./*; mkdir -p android; cp /tmp/reg/* android/ 2>/dev/null; tail -c 60000 android/android-gradle.log > android/ultimo-erro.txt 2>/dev/null || true
-          git add android && git commit -qm "Erro na montagem Android ${{ github.run_number }}" && git push -f origin registros
+          mkdir -p /tmp/reg; cp -r registros/. /tmp/reg/ 2>/dev/null || true
+          git checkout -B registros; git rm -rq --cached . >/dev/null 2>&1 || true
+          mkdir -p reg-android; cp /tmp/reg/* reg-android/ 2>/dev/null || true; echo "run ${{ github.run_number }}" > reg-android/quando.txt
+          git add -f reg-android
+          git commit -qm "Erro na montagem Android ${{ github.run_number }}" && git push -f origin registros
 
   windows:
     runs-on: windows-latest
@@ -81,9 +83,10 @@ jobs:
         if: failure()
         run: |
           git config user.name "Jarvis (montagem)"; git config user.email "jarvis@agkvendas.com"
-          cp -r registros /tmp/reg; git checkout -B registros-windows; git rm -rq --cached . >/dev/null 2>&1 || true
-          mkdir -p windows; cp /tmp/reg/* windows/; tail -c 60000 windows/windows.log > windows/ultimo-erro.txt
-          git add windows && git commit -qm "Erro na montagem Windows ${{ github.run_number }}" && git push -f origin registros-windows
+          mkdir -p /tmp/reg; cp -r registros/. /tmp/reg/ 2>/dev/null || true
+          git checkout -B registros-windows; git rm -rq --cached . >/dev/null 2>&1 || true
+          mkdir -p reg-windows; cp /tmp/reg/* reg-windows/ 2>/dev/null || true; echo "run ${{ github.run_number }}" > reg-windows/quando.txt
+          git add -f reg-windows && git commit -qm "Erro na montagem Windows ${{ github.run_number }}" && git push -f origin registros-windows
 
   publicar:
     needs: [android, windows]
