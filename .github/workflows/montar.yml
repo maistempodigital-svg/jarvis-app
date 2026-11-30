@@ -54,7 +54,8 @@ jobs:
           cd android && chmod +x gradlew
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             # chave fixa: o app sempre atualiza por cima, sem conflito
-            SENHA=$(printf '%s' "$KEYSTORE_PASSWORD" | sed 's/^Valor://; s/[[:space:]]//g')
+            # aceita só a senha OU o arquivo GUARDAR.txt inteiro colado (pega a senha de dentro dele)
+            SENHA=$(printf '%s' "$KEYSTORE_PASSWORD" | python3 -c "import sys,re;t=sys.stdin.read();m=re.search(r'KEYSTORE_PASSWORD.*?linha de baixo\):\s*(\S+)',t,re.S);print((m.group(1) if m else re.sub(r'^Valor:','',t.strip())).strip(),end='')")
             printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > /tmp/chave.jks
             echo "Conferência (sem mostrar segredos): senha com ${#SENHA} caracteres (esperado 24); chave com $(stat -c %s /tmp/chave.jks) bytes (esperado 2696)."
             keytool -list -keystore /tmp/chave.jks -storepass "$SENHA" >/dev/null || { echo "::error::A chave não abriu. Senha: ${#SENHA} caracteres (esperado 24). Chave: $(stat -c %s /tmp/chave.jks) bytes (esperado 2696)."; exit 1; }
