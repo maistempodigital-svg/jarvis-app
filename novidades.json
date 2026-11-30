@@ -1,9 +1,9 @@
 {
-  "titulo": "Jarvis agora na nuvem",
+  "titulo": "Time do Jarvis",
   "itens": [
-    "Login com e-mail e senha: tudo fica igual no celular, no computador e no link.",
-    "Seus dados ficam guardados na nuvem (Supabase) e sincronizam na hora.",
-    "Sem internet continua funcionando; quando a internet volta, ele envia o que ficou guardado.",
-    "Os erros do app também vão para a nuvem, para eu poder corrigir de longe."
+    "Nova lista com os 15 agentes, um embaixo do outro, mostrando quem está pronto e o que falta para cada um (Mais → Ajustes).",
+    "Agente Google Meu Negócio: já sabe dar nota de 0 a 100 para o perfil de qualquer empresa no Google (fotos, horário, site, telefone, nota e avaliações). Começa a funcionar quando a chave do Google for colada.",
+    "Novo campo Conexões do Google em Ajustes, com botão para testar a chave.",
+    "O Jarvis consegue usar o agente do Google sozinho quando você pedir para analisar o Google de uma empresa."
   ]
 }

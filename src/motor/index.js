@@ -9,6 +9,8 @@ import { registrar, lerRegistro, limparRegistro, textoRegistro } from "./registr
 import { ditado } from "./ouvir.js";
 import { mcp, arquivos } from "./conexoes.js";
 import { lerChave, salvarChave } from "./cofre.js";
+import { blocoTimeHTML } from "./time.js";
+import { saudeDoPerfil, buscarEmpresas } from "./google.js";
 import { config, mudarConfig } from "./config.js";
 import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades } from "./atualizar.js";
 import { nomePlataforma, ehAndroid } from "./plataforma.js";
@@ -28,10 +30,19 @@ const situacao = { temChave: false, baixadas: {}, baixando: {}, teste: "", perm:
 
 async function atualizarSituacao() {
   situacao.temChave = !!(await lerChave("anthropic"));
-  for (const k of ["google_tts", "elevenlabs"]) situacao.chaves[k] = !!(await lerChave(k));
+  for (const k of ["google_tts", "elevenlabs", "google_maps"]) situacao.chaves[k] = !!(await lerChave(k));
   for (const v of todasPiper()) situacao.baixadas[v.id] = await vozBaixada(v);
   situacao.perm = await estadoPermissoes();
   redesenhar();
+}
+
+function mostrarSaude(r) {
+  if (!r.achou) { avisar(r.msg); return; }
+  const e = r.empresa, sd = r.saude;
+  const itens = sd.itens.map((i) => (i.ok ? "✓ " : "✗ ") + i.texto);
+  if (sd.negativasRecentes) itens.push("⚠ " + sd.negativasRecentes + " avaliação(ões) recente(s) de 3 estrelas ou menos");
+  try { const abrir = (0, eval)("holoAbrir"); if (typeof abrir === "function") { abrir({ tipo: "livre", titulo: "Google · " + (e.nome || ""), agente: "GOOGLE MEU NEGÓCIO", itens, texto: "Saúde do perfil: " + sd.nota + " de 100 · " + (e.endereco || "") }); return; } } catch (x) {}
+  avisar(e.nome + ": " + sd.nota + "/100");
 }
 
 /* ---------- login (Supabase): e-mail + senha ---------- */
@@ -104,6 +115,10 @@ function blocoAjustes() {
   const hora = (id, v) => `<input type="time" id="${id}" value="${esc(v)}" style="max-width:120px">`;
   return `<div class="rot">Motor do Jarvis · ${esc(nomePlataforma())} · versão ${esc(VERSAO)}</div>
   <div class="sec card jm-caixa"><b>Conta na nuvem</b> ${logado() ? `<span class="jm-ok">conectado ✓</span><div class="pq">${esc(emailLogado())} · dados iguais em todos os aparelhos</div><button class="btn" data-jm-sair>Sair desta conta</button>` : `<span class="jm-falta">não conectado</span><div class="pq">Entre para sincronizar celular, computador e link.</div><button class="btn pri" data-jm-entrar>Entrar</button>`}</div>
+  <div class="sec card jm-caixa"><b>Conexões do Google</b>
+    <div class="pq">Chave do Google Cloud com a <b>Places API (New)</b> ligada. Usada pelo agente Google Meu Negócio para ler a saúde dos perfis.</div>
+    ${campoChave("google_maps", "Chave do Google Maps", "AIza...")}
+    ${situacao.chaves.google_maps ? '<button class="btn" data-jm-testar-google style="margin-top:8px">Testar a chave</button>' : ""}</div>
   <div class="sec card jm-caixa">
     <b>Chave da API do Claude</b> ${situacao.temChave ? '<span class="jm-ok">guardada no cofre ✓</span>' : '<span class="jm-falta">falta colar</span>'}
     <div class="pq">Fica só neste aparelho, criptografada. Pegue em console.anthropic.com → API Keys.</div>
@@ -179,6 +194,16 @@ document.addEventListener("click", async (e) => {
   } else if (b.dataset.jmBaixar) { const v = todasPiper().find((x) => x.id === b.dataset.jmBaixar); if (v) baixarComProgresso(v); }
   else if (b.id === "jmEfeito") { mudarConfig({ efeitoJarvis: b.checked }); }
   else if (b.dataset.jmOuvir) { const id = b.dataset.jmOuvir; avisar("Gerando a voz…"); testarVoz(id, "Olá, Adriano. Eu sou o Jarvis. Para te ajudar, preciso de dois minutos. Está tudo pronto por aqui.").catch((x) => avisar("Essa voz falhou: " + ((x && x.message) || x))); }
+  else if (b.dataset.jmTestarGoogle !== undefined) {
+    avisar("Testando com o Google…");
+    try { const l = await buscarEmpresas("AGK Vendas São Paulo", 1); avisar(l.length ? "Chave do Google funcionando ✓" : "A chave funciona, mas a busca de teste não achou nada."); }
+    catch (x) { avisar(x.message); }
+  }
+  else if (b.dataset.jmGmn !== undefined) {
+    const q = val("jmGmnBusca").trim(); if (!q) { avisar("Digite o nome da empresa e a cidade."); return; }
+    avisar("Consultando o Google…");
+    try { mostrarSaude(await saudeDoPerfil(q)); } catch (x) { avisar(x.message); }
+  }
   else if (b.dataset.jmSalvarChave) { const n = b.dataset.jmSalvarChave, k = val("jmChave_" + n).trim(); if (!k) { avisar("Cole a chave primeiro."); return; } await salvarChave(n, k); await atualizarSituacao(); avisar("Chave guardada no cofre."); }
   else if (b.dataset.jmApagarChave) { await salvarChave(b.dataset.jmApagarChave, ""); await atualizarSituacao(); avisar("Chave apagada deste aparelho."); }
   else if (b.id === "jmListarGoogle" || b.id === "jmListarEleven") {
@@ -244,7 +269,7 @@ function vozAtual() { try { const v = String(localStorage.getItem("agkVoz") || "
 /** O Jarvis fala um texto pronto (tour, avisos) com a voz offline — não gasta crédito. */
 function narrar(texto) { if (config().tourFalado === false || texto == null || !String(texto).trim()) return; falar(String(texto || ""), { voice: vozAtual() }).catch(() => {}); }
 
-window.JARVIS_MOTOR = { versao: VERSAO, vozes: listaParaPainel, blocoAjustes, botaoDigitar, narrar, jarvisFala };
+window.JARVIS_MOTOR = { blocoTime: () => blocoTimeHTML({ claude: situacao.temChave, google_maps: !!situacao.chaves.google_maps }, esc), versao: VERSAO, vozes: listaParaPainel, blocoAjustes, botaoDigitar, narrar, jarvisFala };
 
 /* ---------- ao abrir ---------- */
 (async () => {
