@@ -8,6 +8,13 @@ export const PADRAO = {
   velocidade: 0.94,                    // 1 = normal; menor = mais pausado
   urlAtualizacao: "https://github.com/maistempodigital-svg/jarvis-app/releases/latest/download/manifesto.json", // de onde vêm as telas novas
   vozesExtras: [],                     // vozes baixadas por link (ex.: a voz treinada do Adriano)
+  sininho: true,                       // aviso fixo na barra quando há pendências
+  lembretes: true, lembreteMin: 30, lembretesMax: 3, // lembra com calma se não viu
+  resumoLigado: true, resumoHora: "08:00",            // resumo do dia
+  silencioInicio: "22:00", silencioFim: "07:00",      // horário de silêncio
+  silencioSabado: true,                // sexta 15h até sábado 20h
+  criticoNoSilencio: true,             // alerta crítico toca mesmo no silêncio
+  tourFalado: true,                    // o Jarvis fala o tour (sem gastar API)
 };
 
 let atual = null;

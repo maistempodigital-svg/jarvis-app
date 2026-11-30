@@ -55,6 +55,10 @@ const trocas = [
   ["app mais leve: menos fios na esfera", "esferaEnergia(ctx, L.cx, L.cy, R * 1.12, t * 0.45, amp, esc2, 64, 0);", "esferaEnergia(ctx, L.cx, L.cy, R * 1.12, t * 0.45, amp, esc2, window.JARVIS_MOTOR ? 40 : 64, 0);"],
   ["app mais leve: desenho em resolução menor", "function prepararCanvas(cv, W, H) { H = H || W; const dpr = Math.min(window.devicePixelRatio || 1, 1.5);", "function prepararCanvas(cv, W, H) { H = H || W; const dpr = Math.min(window.devicePixelRatio || 1, window.JARVIS_MOTOR ? 1.25 : 1.5);"],
   ["botão do teclado no topo (liga/desliga a barra de escrever)", '<button class="bt-ic" id="instalar" aria-label="Instalar na tela inicial"', '${window.JARVIS_MOTOR ? window.JARVIS_MOTOR.botaoDigitar() : ""}<button class="bt-ic" id="instalar" aria-label="Instalar na tela inicial"'],
+  ["tour só quando pedir (não abre sozinho)", 'setTimeout(() => { try { if (!localStorage.getItem("agkTour")) tour(0); } catch (e) {} }, 1500);', 'setTimeout(() => { try { if (!window.JARVIS_MOTOR && !localStorage.getItem("agkTour")) tour(0); } catch (e) {} }, 1500);'],
+  ["hologramas sempre com X para fechar", '${p.auto ? "" : `<button class="holo-x"', '${p.auto && !window.JARVIS_MOTOR ? "" : `<button class="holo-x"'],
+  ["arrastar o holograma para baixo fecha (no painel todo, não só no título)", 'alvo = e.target.closest(".holo-p.frente .holo-cab"); if (!alvo) return;', 'alvo = e.target.closest(window.JARVIS_MOTOR ? ".holo-p.frente" : ".holo-p.frente .holo-cab"); if (!alvo) return; { const cp = e.target.closest(".holo-corpo"); if (cp && cp.scrollTop > 0) { alvo = null; return; } }'],
+  ["arrastar para baixo fecha também os automáticos", 'if (dy > 70 && Math.abs(dy) > Math.abs(dx)) { const p = L[HOLO.ativo]; if (p && !p.auto) holoFechar(p.id); }', 'if (dy > 60 && Math.abs(dy) > Math.abs(dx)) { const p = L[HOLO.ativo]; if (p && (!p.auto || window.JARVIS_MOTOR)) holoFechar(p.id); }'],
   ["bloco Motor do Jarvis em Ajustes", "  ${blocoVozes()}", '  ${window.JARVIS_MOTOR ? window.JARVIS_MOTOR.blocoAjustes() : blocoVozes()}'],
 ];
 for (const [nome, de, para] of trocas) {
@@ -81,6 +85,36 @@ for (const [nome, re, para] of zerar) {
 html = html.replace(/Quiro Leste/g, "Cliente A").replace(/\bQuiro\b/g, "Cliente A").replace(/Ana Carla/g, "Cliente B");
 const sobra = html.match(/\b\d{13,17}\b/g) || [];
 if (sobra.length) console.warn("Atenção: números longos ainda na tela:", [...new Set(sobra)].slice(0, 10).join(", "));
+
+// TOUR DO APP: passos do app de verdade (o do painel antigo falava de coisas que não existem aqui)
+const PASSOS_APP = `const PASSOS = [
+  { t: "Bem-vindo ao Jarvis", x: "Eu sou o Jarvis, o gerente da AGK. Vou te mostrar onde fica cada coisa. Toque em Próximo." },
+  { sel: () => pc() ? "#palco" : "#miniJ", t: "Falar comigo", x: () => pc() ? "Segure o microfone ou a esfera, fale e solte. Eu entendo, passo para a equipe e respondo falando." : "Segure esta bolinha, fale e solte. Eu entendo, passo para a equipe e respondo falando." },
+  { sel: "#jmDigitar", t: "Escrever ou só falar", x: "Este botão liga e desliga a barra de escrever. Desligado, a gente conversa só por voz e eu mostro tudo nos hologramas." },
+  { t: "Os hologramas", x: "Quando eu mostro um painel na tela, toque no X para fechar, arraste para baixo para guardar ou arraste para os lados para trocar." },
+  { sel: () => pc() ? '#lado [data-ir="clientes"]' : '#menu [data-ir="clientes"]', t: "Clientes", x: "Aqui ficam os clientes. Cada empresa tem o próprio ciclo: conhecimento, anúncios, Google e redes." },
+  { sel: () => pc() ? '#lado [data-ir="aprovar"]' : '#menu [data-ir="aprovar"]', t: "Aprovar", x: "Tudo o que eu preparo espera aqui. Nada sai sem o seu ok. Apagar sempre pede duas confirmações." },
+  { sel: () => pc() ? '#lado [data-ir="tarefas"]' : '#menu [data-ir="tarefas"]', t: "Tarefas", x: "As tarefas do dia e o que cada agente está fazendo." },
+  { sel: () => pc() ? '#lado [data-ir="mais"]' : '#menu [data-ir="mais"]', t: "Mais e Ajustes", x: "Em Mais, depois Ajustes, ficam a chave do Claude, a minha voz, os avisos e as permissões do celular." },
+  { t: "Avisos", x: "Quando tiver algo esperando você, aparece um sininho na barra do celular. Toque nele e eu te conto. Se for crítico, eu abro na frente de qualquer app." },
+  { t: "Pronto", x: "Para ver este tour de novo, toque no ponto de interrogação no topo, ou em Ajustes, Fazer o tour. Estou aqui quando precisar." }
+];`;
+if (!/const PASSOS = \[[\s\S]*?\n\];/.test(html)) { console.error("ERRO: não achei os passos do tour."); process.exit(1); }
+html = html.replace(/const PASSOS = \[[\s\S]*?\n\];/, PASSOS_APP);
+// fim do script do painel: o Jarvis fala o tour e "apagar" exige DUPLA confirmação
+const FIM = "\n</script>\n</body>";
+if (html.split(FIM).length !== 2) { console.error("ERRO: fim do script do painel não encontrado."); process.exit(1); }
+html = html.replace(FIM, `
+if (window.JARVIS_MOTOR) {
+  const _tour = tour;
+  tour = function (i) { _tour(i); if (passo >= 0 && PASSOS[passo]) { const P = PASSOS[passo]; window.JARVIS_MOTOR.narrar(P.t + ". " + (typeof P.x === "function" ? P.x() : P.x)); } };
+  const _confirmar = confirmar;
+  confirmar = async function (msg, ok, perigo) {
+    if (!(await _confirmar(msg, ok, perigo))) return false;
+    if (!perigo) return true;
+    return _confirmar("Confirmação final: isso não pode ser desfeito. Tem certeza mesmo?", "Sim, " + String(ok || "confirmar").toLowerCase() + " definitivamente", true);
+  };
+}` + FIM);
 
 // voz padrão também quando a escolhida antes era do Claude.ai (não existe no app)
 html = html.replace("try { VOZ = localStorage.getItem(\"agkVoz\") || VOZ; } catch (e) {}", "try { VOZ = localStorage.getItem(\"agkVoz\") || VOZ; if (window.JARVIS_MOTOR && /^claude:(buttery|rounded|glassy|airy)$/.test(VOZ)) VOZ = \"claude:piper:faber\"; } catch (e) {}");

@@ -25,10 +25,11 @@ function pastaTelas() {
 /* ---------- cofre ---------- */
 const arqCofre = () => path.join(pastaUsuario(), "cofre.json");
 function lerCofre() { try { return JSON.parse(fs.readFileSync(arqCofre(), "utf8")); } catch (e) { return {}; } }
-ipcMain.handle("cofre:ler", (_e, nome) => {
+function lerSegredo(nome) {
   const c = lerCofre(); if (!c[nome]) return null;
   try { return safeStorage.decryptString(Buffer.from(c[nome], "base64")); } catch (e) { return null; }
-});
+}
+ipcMain.handle("cofre:ler", (_e, nome) => lerSegredo(nome));
 ipcMain.handle("cofre:salvar", (_e, nome, valor) => {
   const c = lerCofre();
   if (valor) c[nome] = safeStorage.encryptString(String(valor)).toString("base64"); else delete c[nome];
@@ -81,10 +82,29 @@ function prepararOuvido() {
   })().catch((e) => { carregandoAsr = null; throw e; });
   return carregandoAsr;
 }
-ipcMain.handle("ouvido:estado", () => ({ pronto: !!asr, carregando: !!carregandoAsr && !asr }));
+/* Transcrição ONLINE (nada roda no computador): Groq, cota grátis. Usada quando a chave "groq" está no cofre. */
+function wav16k(amostras) {
+  const b = Buffer.alloc(44 + amostras.length * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + amostras.length * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(amostras.length * 2, 40);
+  for (let i = 0; i < amostras.length; i++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(amostras[i] * 32767))), 44 + i * 2);
+  return b;
+}
+async function transcreverOnline(chave, amostras) {
+  const fd = new FormData();
+  fd.append("file", new Blob([wav16k(amostras)], { type: "audio/wav" }), "fala.wav");
+  fd.append("model", "whisper-large-v3-turbo"); fd.append("language", "pt"); fd.append("response_format", "json");
+  const r = await net.fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + chave }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || "transcrição online " + r.status);
+  return String(j.text || "").trim();
+}
+ipcMain.handle("ouvido:estado", () => ({ online: !!lerSegredo("groq"), pronto: !!lerSegredo("groq") || !!asr, carregando: !lerSegredo("groq") && !!carregandoAsr && !asr }));
 ipcMain.handle("ouvido:transcrever", async (_e, audio) => {
   const amostras = audio instanceof Float32Array ? audio : new Float32Array(audio);
   if (!amostras.length) return { texto: "" };
+  const chave = lerSegredo("groq");
+  if (chave) return { texto: await transcreverOnline(chave, amostras), onde: "online" };
   const m = await prepararOuvido();
   const r = await m(amostras, { language: "portuguese", task: "transcribe", chunk_length_s: 30, stride_length_s: 5 });
   return { texto: String((r && r.text) || "").trim() };
@@ -130,7 +150,8 @@ app.whenReady().then(() => {
     bandeja.on("click", abrirJanela);
   } catch (e) {}
   globalShortcut.register("CommandOrControl+Shift+J", abrirJanela);
-  setTimeout(() => prepararOuvido().catch((e) => console.error("ouvido:", e)), 4000); // deixa o ouvido pronto
+  // ouvido no próprio PC só se NÃO houver transcrição online configurada
+  setTimeout(() => { if (!lerSegredo("groq")) prepararOuvido().catch((e) => console.error("ouvido:", e)); }, 4000);
 });
 app.on("second-instance", abrirJanela);
 app.on("before-quit", () => { saindo = true; });
