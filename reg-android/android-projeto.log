@@ -1,0 +1,82 @@
+✔ Adding native android project in android in 28.94ms
+✔ add in 29.58ms
+✔ Copying web assets from www to android/app/src/main/assets/public in 125.00ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 405.78μs
+✔ copy android in 133.08ms
+✔ Updating Android plugins in 1.46ms
+[info] Found 4 Capacitor plugins for android:
+       @capacitor/local-notifications@8.3.1
+       @capgo/capacitor-updater@8.54.2
+       capacitor-ouvido-agk@1.0.0
+       capacitor-secure-storage-plugin@0.14.2
+✔ update android in 22.79ms
+✔ Syncing Gradle in 146.25μs
+[success] android platform added!
+Follow the Developer Workflow guide to get building:
+https://capacitorjs.com/docs/basics/workflow
+[log] xml(load) at /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/AndroidManifest.xml
+[log] xml(load) Found root namespaces in XML file: http://schemas.android.com/apk/res/android
+Generating assets for android
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-ldpi/ic_launcher.png (741 B)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-mdpi/ic_launcher.png (1.29 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-hdpi/ic_launcher.png (3.06 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png (5.17 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png (10.46 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png (16.85 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-ldpi/ic_launcher_round.png (1.73 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png (2.64 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png (4.65 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png (6.98 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png (12.21 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png (18.02 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-ldpi/ic_launcher_foreground.png (1.43 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png (2.22 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png (3.99 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png (6.09 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png (10.85 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png (16.15 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-ldpi/ic_launcher_background.png (160 B)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-mdpi/ic_launcher_background.png (211 B)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-hdpi/ic_launcher_background.png (299 B)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xhdpi/ic_launcher_background.png (425 B)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_background.png (834 B)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png (1.12 KB)
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+CREATE android icon /home/runner/work/jarvis-app/jarvis-app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+
+Totals:
+android: 48 generated, 127.52 KB total
+✔ Copying web assets from www to android/app/src/main/assets/public in 106.53ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 525.77μs
+✔ copy android in 115.36ms
+✔ Updating Android plugins in 1.46ms
+[info] Found 4 Capacitor plugins for android:
+       @capacitor/local-notifications@8.3.1
+       @capgo/capacitor-updater@8.54.2
+       capacitor-ouvido-agk@1.0.0
+       capacitor-secure-storage-plugin@0.14.2
+✔ update android in 26.52ms
+[info] Sync finished in 0.216s
