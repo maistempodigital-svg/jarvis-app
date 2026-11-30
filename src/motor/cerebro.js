@@ -3,6 +3,7 @@
 import { lerChave } from "./cofre.js";
 import { config } from "./config.js";
 import { ferramentasGoogle, ferramentasClientesGoogle } from "./google.js";
+import { textoParaJarvis } from "./empresa.js";
 
 const API = "https://api.anthropic.com/v1/messages";
 
@@ -44,10 +45,12 @@ export async function sample(mensagens, opcoes = {}) {
   if (opcoes.modelTier !== "quick" && (await lerChave("google_maps"))) for (const t of ferramentasGoogle) if (!ferramentas.some((x) => x.name === t.name)) ferramentas.push(t);
   const defs = ferramentas.map((t) => ({ name: t.name, description: String(t.description || "").slice(0, 1024), input_schema: t.inputSchema || t.input_schema || { type: "object", properties: {} } }));
   const msgs = mensagens.map((m) => ({ role: m.role, content: m.content }));
+  const baseEmpresa = opcoes.modelTier !== "quick" ? await textoParaJarvis() : "";
   let texto = "";
   for (let volta = 0; volta < 10; volta++) {
     const corpo = { model: modelo, max_tokens: opcoes.maxTokens || 1500, messages: msgs };
-    if (opcoes.system) corpo.system = opcoes.system;
+    const sistema = [opcoes.system, opcoes.modelTier !== "quick" ? baseEmpresa : ""].filter(Boolean).join("\n\n");
+    if (sistema) corpo.system = sistema;
     if (defs.length) corpo.tools = defs;
     const r = await chamar(corpo, chave);
     const partes = r.content || [];

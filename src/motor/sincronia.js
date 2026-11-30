@@ -58,6 +58,7 @@ async function conectar() {
     })
     .subscribe();
   await subirFila();
+  await puxarChaves();
 }
 function desligar() { if (canal) { try { sb.removeChannel(canal); } catch (e) {} canal = null; } }
 
@@ -115,6 +116,27 @@ function traduzir(e) {
   const x = new Error(t); x.original = m; return x;
 }
 export async function sair() { await sb.auth.signOut(); }
+
+/* ---------- cofre de chaves na nuvem (tabela "chaves", protegida pela conta) ---------- */
+let aoChegarChave = null, lerLocal = null;
+const NOMES_CHAVES = ["anthropic", "google_maps", "google_tts", "elevenlabs", "groq"];
+export function aoReceberChave(f, ler) { aoChegarChave = f; lerLocal = ler; }
+export async function enviarChave(nome, valor) {
+  if (!usuario) return;
+  const r = valor ? await sb.from("chaves").upsert({ dono: usuario.id, nome, valor, atualizado: new Date().toISOString() }, { onConflict: "dono,nome" })
+                  : await sb.from("chaves").delete().eq("dono", usuario.id).eq("nome", nome);
+  if (r.error) registrar("nuvem", "não guardei a chave " + nome + " na nuvem: " + r.error.message, null);
+}
+export async function puxarChaves() {
+  if (!usuario || !aoChegarChave) return;
+  const { data, error } = await sb.from("chaves").select("nome,valor");
+  if (error) { registrar("nuvem", "não li as chaves da nuvem: " + error.message, null); return; }
+  const naNuvem = new Set();
+  for (const c of data || []) { naNuvem.add(c.nome); await aoChegarChave(c.nome, c.valor); }
+  // chave colada antes do login: sobe agora
+  if (lerLocal) for (const n of NOMES_CHAVES) if (!naNuvem.has(n)) { const v = await lerLocal(n); if (v) await enviarChave(n, v); }
+  window.dispatchEvent(new Event("jm-chaves"));
+}
 
 /** Registro de erros também na nuvem (para o Claude ver de qualquer lugar). */
 export function registrarNaNuvem(item) { if (usuario) sb.from("registro").insert({ onde: item.onde, msg: item.msg, detalhe: item.detalhe || null }).then(() => {}, () => {}); }

@@ -1,9 +1,9 @@
 {
-  "titulo": "Google dos clientes no Jarvis",
+  "titulo": "O Jarvis conhece a AGK",
   "itens": [
-    "O agente Google Meu Negócio agora usa a mesma conta do Jarvis do artefato: lê o Perfil da Empresa de todos os seus clientes.",
-    "Em Ajustes → Time do Jarvis → 'Ver o Google dos clientes': saúde de 0 a 100, nota, avaliações, avaliações sem resposta e o que falta arrumar.",
-    "Pergunte por voz: 'Jarvis, como está o Google da Quiro Leste?' que ele consulta sozinho.",
-    "Sem internet, mostra a última leitura guardada."
+    "Nova base 'Sobre a AGK' em Ajustes: serviços, método e público (pequenos, médios e grandes empresários). O Jarvis lê isso em toda conversa.",
+    "Campo 'Ensinar mais': cole um texto ou um link do seu site e ele aprende.",
+    "Chaves na nuvem: com login, cole a chave uma vez e ela vale no celular, no computador e no link.",
+    "Apagar chave ou informação agora pede confirmação dupla."
   ]
 }

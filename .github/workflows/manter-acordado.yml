@@ -1,0 +1,16 @@
+name: Manter o Supabase acordado
+# O plano grátis pausa o projeto depois de 7 dias sem uso. Um "oi" por dia evita isso.
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+jobs:
+  oi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          curl -s -o /dev/null -w "%{http_code}\n" "https://epvzelriqkrywayoxuin.supabase.co/rest/v1/docs?select=caminho&limit=1" \
+            -H "apikey: sb_publishable_7ElFDue_w6eUpzdu8dgP7A_0zru9qe8"
+          curl -s -o /dev/null -w "%{http_code}\n" "https://epvzelriqkrywayoxuin.supabase.co/auth/v1/health" \
+            -H "apikey: sb_publishable_7ElFDue_w6eUpzdu8dgP7A_0zru9qe8"

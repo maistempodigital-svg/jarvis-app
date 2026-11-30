@@ -10,6 +10,7 @@ import { ditado } from "./ouvir.js";
 import { mcp, arquivos } from "./conexoes.js";
 import { lerChave, salvarChave } from "./cofre.js";
 import { blocoTimeHTML } from "./time.js";
+import { lerBase, salvarBase, adicionarExtra, apagarExtra } from "./empresa.js";
 import { saudeDoPerfil, buscarEmpresas, clientesGoogle, resumoCliente } from "./google.js";
 import { config, mudarConfig } from "./config.js";
 import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades } from "./atualizar.js";
@@ -24,11 +25,14 @@ window.claude = { use: async (nome) => PECAS[nome] || null };
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const avisar = (t) => { try { window.toast ? window.toast(t, true) : console.log(t); } catch (e) {} };
+const confirmarApagar = async (msg) => { try { const c = (0, eval)("confirmar"); if (typeof c === "function") return await c(msg, "Apagar", true); } catch (e) {} return window.confirm(msg) && window.confirm("Confirmação final: tem certeza?"); };
 const redesenhar = () => { try { window.render && window.render(); } catch (e) {} };
 
 const situacao = { temChave: false, baixadas: {}, baixando: {}, teste: "", perm: null, chaves: {}, listas: (() => { try { return JSON.parse(localStorage.getItem("jmListasVoz") || "{}"); } catch (e) { return {}; } })() };
 
+let empresa = { base: "", extras: [] };
 async function atualizarSituacao() {
+  try { empresa = await lerBase(); } catch (e) {}
   situacao.temChave = !!(await lerChave("anthropic"));
   for (const k of ["google_tts", "elevenlabs", "google_maps"]) situacao.chaves[k] = !!(await lerChave(k));
   for (const v of todasPiper()) situacao.baixadas[v.id] = await vozBaixada(v);
@@ -115,13 +119,22 @@ function blocoAjustes() {
   const hora = (id, v) => `<input type="time" id="${id}" value="${esc(v)}" style="max-width:120px">`;
   return `<div class="rot">Motor do Jarvis · ${esc(nomePlataforma())} · versão ${esc(VERSAO)}</div>
   <div class="sec card jm-caixa"><b>Conta na nuvem</b> ${logado() ? `<span class="jm-ok">conectado ✓</span><div class="pq">${esc(emailLogado())} · dados iguais em todos os aparelhos</div><button class="btn" data-jm-sair>Sair desta conta</button>` : `<span class="jm-falta">não conectado</span><div class="pq">Entre para sincronizar celular, computador e link.</div><button class="btn pri" data-jm-entrar>Entrar</button>`}</div>
+  <div class="sec card jm-caixa"><b>Sobre a AGK</b> <span class="jm-ok">o Jarvis lê isso sempre</span>
+    <div class="pq">O que a sua empresa faz. Edite à vontade e toque em Salvar.</div>
+    <textarea id="jmEmpresaBase" rows="9" style="width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--borda);background:var(--bg);color:var(--txt);padding:10px;font:13px/1.45 inherit">${esc(empresa.base)}</textarea>
+    <div class="jm-fila"><button class="btn pri" data-jm-empresa-salvar>Salvar</button></div>
+    <b style="display:block;margin-top:12px">Ensinar mais</b>
+    <div class="pq">Cole um texto (serviços, preços, cases, método) ou um link do seu site. Ele aprende e usa nas conversas e na prospecção.</div>
+    <textarea id="jmEmpresaExtra" rows="3" placeholder="Cole aqui um texto ou um link…" style="width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--borda);background:var(--bg);color:var(--txt);padding:10px;font:13px/1.45 inherit"></textarea>
+    <div class="jm-fila"><button class="btn pri" data-jm-empresa-add>Ensinar</button></div>
+    ${empresa.extras.map((x) => `<div class="card jm-linha"><div style="flex:1"><b style="font-size:13px">${esc(x.fonte.length > 48 ? x.fonte.slice(0, 48) + "…" : x.fonte)}</b><div class="pq">${esc(x.texto.slice(0, 110))}…</div></div><button class="btn" data-jm-empresa-apagar="${esc(x.id)}">Apagar</button></div>`).join("")}</div>
   <div class="sec card jm-caixa"><b>Conexões do Google</b>
     <div class="pq">Chave do Google Cloud com a <b>Places API (New)</b> ligada. Usada pelo agente Google Meu Negócio para ler a saúde dos perfis.</div>
     ${campoChave("google_maps", "Chave do Google Maps", "AIza...")}
     ${situacao.chaves.google_maps ? '<button class="btn" data-jm-testar-google style="margin-top:8px">Testar a chave</button>' : ""}</div>
   <div class="sec card jm-caixa">
     <b>Chave da API do Claude</b> ${situacao.temChave ? '<span class="jm-ok">guardada no cofre ✓</span>' : '<span class="jm-falta">falta colar</span>'}
-    <div class="pq">Fica só neste aparelho, criptografada. Pegue em console.anthropic.com → API Keys.</div>
+    <div class="pq">Criptografada no aparelho e, com login, no seu cofre da nuvem: cola uma vez e vale no celular, no computador e no link. Pegue em console.anthropic.com → API Keys.</div>
     <div class="jm-fila"><input type="password" id="jmChave" placeholder="${situacao.temChave ? "•••••••• (já guardada)" : "sk-ant-..."}" autocomplete="off"><button class="btn pri" id="jmSalvarChave">Salvar</button></div>
     <div class="jm-fila"><button class="btn" id="jmTestar" ${situacao.temChave ? "" : "disabled"}>Testar o cérebro</button>${situacao.temChave ? '<button class="btn" id="jmApagarChave">Apagar chave</button>' : ""}</div>
     ${situacao.teste ? `<div class="pq">${esc(situacao.teste)}</div>` : ""}
@@ -185,7 +198,7 @@ document.addEventListener("click", async (e) => {
     const k = val("jmChave").trim();
     if (!/^sk-ant-/.test(k)) { avisar("Essa não parece uma chave do Claude (começa com sk-ant-)."); return; }
     await salvarChave("anthropic", k); situacao.teste = ""; await atualizarSituacao(); avisar("Chave guardada no cofre.");
-  } else if (b.id === "jmApagarChave") { await salvarChave("anthropic", ""); situacao.teste = ""; await atualizarSituacao(); avisar("Chave apagada deste aparelho."); }
+  } else if (b.id === "jmApagarChave") { if (!(await confirmarApagar("Apagar a chave do Claude? Com login, ela some de todos os aparelhos e o Jarvis para de pensar até você colar de novo."))) return; await salvarChave("anthropic", ""); situacao.teste = ""; await atualizarSituacao(); avisar("Chave apagada."); }
   else if (b.id === "jmTestar") {
     situacao.teste = "Testando…"; redesenhar();
     try { const t = await testarChave(); situacao.teste = "Funcionando: " + t; falar("Jarvis online.", { voice: (localStorage.getItem("agkVoz") || "claude:piper:faber").replace(/^claude:/, "") }).catch(() => {}); }
@@ -199,6 +212,12 @@ document.addEventListener("click", async (e) => {
     try { const l = await buscarEmpresas("AGK Vendas São Paulo", 1); avisar(l.length ? "Chave do Google funcionando ✓" : "A chave funciona, mas a busca de teste não achou nada."); }
     catch (x) { avisar(x.message); }
   }
+  else if (b.dataset.jmEmpresaSalvar !== undefined) { await salvarBase(val("jmEmpresaBase")); await atualizarSituacao(); avisar("Pronto, o Jarvis já sabe."); }
+  else if (b.dataset.jmEmpresaAdd !== undefined) {
+    avisar("Aprendendo…");
+    try { await adicionarExtra(val("jmEmpresaExtra")); await atualizarSituacao(); avisar("Aprendido ✓"); } catch (x) { avisar(x.message); }
+  }
+  else if (b.dataset.jmEmpresaApagar) { if (!(await confirmarApagar("Apagar esta informação da base da AGK?"))) return; await apagarExtra(b.dataset.jmEmpresaApagar); await atualizarSituacao(); avisar("Apagado."); }
   else if (b.dataset.jmGmnClientes !== undefined) {
     avisar("Lendo o Google dos clientes…");
     try {
@@ -214,7 +233,7 @@ document.addEventListener("click", async (e) => {
     try { mostrarSaude(await saudeDoPerfil(q)); } catch (x) { avisar(x.message); }
   }
   else if (b.dataset.jmSalvarChave) { const n = b.dataset.jmSalvarChave, k = val("jmChave_" + n).trim(); if (!k) { avisar("Cole a chave primeiro."); return; } await salvarChave(n, k); await atualizarSituacao(); avisar("Chave guardada no cofre."); }
-  else if (b.dataset.jmApagarChave) { await salvarChave(b.dataset.jmApagarChave, ""); await atualizarSituacao(); avisar("Chave apagada deste aparelho."); }
+  else if (b.dataset.jmApagarChave) { if (!(await confirmarApagar("Apagar esta chave? Com login, ela some de todos os aparelhos."))) return; await salvarChave(b.dataset.jmApagarChave, ""); await atualizarSituacao(); avisar("Chave apagada."); }
   else if (b.id === "jmListarGoogle" || b.id === "jmListarEleven") {
     const g = b.id === "jmListarGoogle"; avisar("Buscando as vozes…");
     try { situacao.listas[g ? "google" : "eleven"] = await (g ? listarGoogle() : listarEleven()); try { localStorage.setItem("jmListasVoz", JSON.stringify(situacao.listas)); } catch (x) {} redesenhar(); avisar("Vozes carregadas. Toque em ▶ para ouvir."); }
@@ -281,6 +300,7 @@ function narrar(texto) { if (config().tourFalado === false || texto == null || !
 window.JARVIS_MOTOR = { blocoTime: () => blocoTimeHTML({ claude: situacao.temChave, google_maps: !!situacao.chaves.google_maps }, esc), versao: VERSAO, vozes: listaParaPainel, blocoAjustes, botaoDigitar, narrar, jarvisFala };
 
 /* ---------- ao abrir ---------- */
+window.addEventListener("jm-chaves", () => atualizarSituacao());
 (async () => {
   aoRegistrar(registrarNaNuvem);
   try { const ok = await iniciarSincronia(aplicarDaNuvem); if (!ok && !localStorage.getItem("jmSemLogin")) setTimeout(telaLogin, 1200); }
