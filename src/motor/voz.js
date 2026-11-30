@@ -86,14 +86,33 @@ export async function falar(texto, opcoes = {}) {
     }
     const voz = todasPiper().find((v) => v.id === id) || VOZES_PIPER[0];
     const partes = frases(texto);
-    // gera a próxima frase enquanto a atual toca (começa a falar mais rápido)
-    let proxima = partes.length ? sintetizar(voz, partes[0], config().velocidade) : null;
-    for (let i = 0; i < partes.length; i++) {
-      const a = await proxima; if (minha !== geracao) return;
-      proxima = i + 1 < partes.length ? sintetizar(voz, partes[i + 1], config().velocidade) : null;
-      await tocar(a.amostras, a.taxa); if (minha !== geracao) return;
+    try {
+      // gera a próxima frase enquanto a atual toca (começa a falar mais rápido)
+      let proxima = partes.length ? sintetizar(voz, partes[0], config().velocidade) : null;
+      for (let i = 0; i < partes.length; i++) {
+        const a = await proxima; if (minha !== geracao) return;
+        proxima = i + 1 < partes.length ? sintetizar(voz, partes[i + 1], config().velocidade) : null;
+        await tocar(a.amostras, a.taxa); if (minha !== geracao) return;
+      }
+    } catch (e) {
+      // voz offline ainda não baixada ou falhou: fala com a voz do aparelho para nunca ficar mudo
+      console.warn("voz offline falhou, usando a do aparelho:", e);
+      if (minha !== geracao) return;
+      await falarReserva(texto);
     }
   } finally { if (minha === geracao) mudarEstado("idle"); }
+}
+
+async function falarReserva(texto) {
+  if (ehAndroid()) { await TextToSpeech.speak({ text: String(texto), lang: "pt-BR", rate: config().velocidade, pitch: 0.9, category: "playback" }).catch(() => {}); return; }
+  await new Promise((ok) => {
+    try {
+      const s = window.speechSynthesis; if (!s) return ok();
+      const u = new SpeechSynthesisUtterance(String(texto)); u.lang = "pt-BR";
+      const v = s.getVoices().find((x) => /^pt[-_]br/i.test(x.lang)); if (v) u.voice = v;
+      u.onend = ok; u.onerror = ok; s.speak(u);
+    } catch (e) { ok(); }
+  });
 }
 
 /** Objeto no formato que o painel espera de claude.use("tts"). */
