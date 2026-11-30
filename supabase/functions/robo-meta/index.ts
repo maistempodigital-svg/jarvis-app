@@ -176,7 +176,9 @@ Deno.serve(async (req) => {
     if (!Deno.env.get("META_TOKEN")) return new Response(JSON.stringify({ ok: true, aguardando: "segredo META_TOKEN" }), { headers: { "Content-Type": "application/json" } });
     await publicar();
     const sp = new Date(Date.now() - 3 * 3600e3), h = sp.getUTCHours(), min = sp.getUTCMinutes();
-    if (h >= 7 && h <= 21 && min < 10) await coletar(); // uma vez por hora
+    let forcar = false;
+    try { forcar = !!(await req.json())?.forcar_coleta; } catch (_) {}
+    if (forcar || (h >= 7 && h <= 21 && min < 10)) await coletar(); // uma vez por hora (ou quando pedido)
     return new Response(JSON.stringify({ ok: true, log }), { headers: { "Content-Type": "application/json" } });
   } catch (x) {
     const m = String((x as Error).message || x).slice(0, 200);
