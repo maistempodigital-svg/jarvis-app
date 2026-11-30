@@ -87,7 +87,32 @@ document.addEventListener("change", (e) => {
   if (t.id === "jmVelocidade") mudarConfig({ velocidade: Number(t.value) });
 });
 
-window.JARVIS_MOTOR = { versao: VERSAO, vozes: listaParaPainel, blocoAjustes };
+/* ---------- botão "escrever": mostra ou esconde a barra de digitar ---------- */
+const temDigitar = () => { try { return localStorage.getItem("jmDigitar") !== "0"; } catch (e) { return true; } };
+function aplicarDigitar() { document.documentElement.classList.toggle("jm-sem-digitar", !temDigitar()); document.querySelectorAll("#jmDigitar").forEach((b) => { b.classList.toggle("on", temDigitar()); b.setAttribute("aria-pressed", temDigitar() ? "true" : "false"); }); }
+function botaoDigitar() {
+  return `<button class="bt-ic jm-bt-digitar ${temDigitar() ? "on" : ""}" id="jmDigitar" aria-pressed="${temDigitar()}" aria-label="Mostrar ou esconder a barra de escrever" title="Escrever para o Jarvis"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>`;
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#jmDigitar")) return;
+  try { localStorage.setItem("jmDigitar", temDigitar() ? "0" : "1"); } catch (x) {}
+  aplicarDigitar();
+  if (temDigitar()) setTimeout(() => { const c = document.getElementById("cmd"); c && c.focus(); }, 50);
+});
+
+/* ---------- barra de escrever sempre logo acima do menu de baixo, em qualquer celular ---------- */
+function medirMenu() {
+  const nav = document.querySelector("nav.menu");
+  const vis = nav && getComputedStyle(nav).display !== "none";
+  const raiz = document.documentElement;
+  raiz.classList.toggle("jm-menu-baixo", !!vis);
+  if (vis) raiz.style.setProperty("--jm-menu", Math.ceil(nav.getBoundingClientRect().height) + "px");
+}
+let agendado = false;
+new MutationObserver(() => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; aplicarDigitar(); medirMenu(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener("resize", medirMenu);
+
+window.JARVIS_MOTOR = { versao: VERSAO, vozes: listaParaPainel, blocoAjustes, botaoDigitar };
 
 /* ---------- ao abrir ---------- */
 (async () => {

@@ -54,6 +54,7 @@ const trocas = [
     "let ultM = 0; const passo = (ms) => { if (!document.body.contains(cv)) return; if (window.JARVIS_MOTOR && ms - ultM < 50) { rafMini = requestAnimationFrame(passo); return; } ultM = ms; desenhar(ctx, 60, 60,"],
   ["app mais leve: menos fios na esfera", "esferaEnergia(ctx, L.cx, L.cy, R * 1.12, t * 0.45, amp, esc2, 64, 0);", "esferaEnergia(ctx, L.cx, L.cy, R * 1.12, t * 0.45, amp, esc2, window.JARVIS_MOTOR ? 40 : 64, 0);"],
   ["app mais leve: desenho em resolução menor", "function prepararCanvas(cv, W, H) { H = H || W; const dpr = Math.min(window.devicePixelRatio || 1, 1.5);", "function prepararCanvas(cv, W, H) { H = H || W; const dpr = Math.min(window.devicePixelRatio || 1, window.JARVIS_MOTOR ? 1.25 : 1.5);"],
+  ["botão do teclado no topo (liga/desliga a barra de escrever)", '<button class="bt-ic" id="instalar" aria-label="Instalar na tela inicial"', '${window.JARVIS_MOTOR ? window.JARVIS_MOTOR.botaoDigitar() : ""}<button class="bt-ic" id="instalar" aria-label="Instalar na tela inicial"'],
   ["bloco Motor do Jarvis em Ajustes", "  ${blocoVozes()}", '  ${window.JARVIS_MOTOR ? window.JARVIS_MOTOR.blocoAjustes() : blocoVozes()}'],
 ];
 for (const [nome, de, para] of trocas) {

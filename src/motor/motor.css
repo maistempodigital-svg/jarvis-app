@@ -21,3 +21,11 @@
 .jm-legenda { position: fixed; left: 16px; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); z-index: 9998; background: rgba(11, 21, 32, .88); color: #fff; border: 1px solid rgba(227, 38, 60, .6); border-radius: 14px; padding: 12px 14px; font-size: 16px; line-height: 1.4; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); pointer-events: none; }
 /* segurar para falar: o Android não pode transformar o toque longo em rolagem ou menu (isso cortava a gravação) */
 #miniJ, #palco, #micPC { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* Barra de escrever: logo acima do menu de baixo (altura medida no próprio aparelho) */
+html.jm-menu-baixo .digitar { bottom: calc(var(--jm-menu, 92px) + 4px) !important; padding-top: 10px; padding-bottom: 10px; z-index: 6;
+  background: linear-gradient(to bottom, transparent, var(--bg) 40%); }
+html.jm-menu-baixo .jv { padding-bottom: 6px; }
+/* Botão do teclado no topo: desligado = só conversa por voz */
+html.jm-sem-digitar .digitar { display: none !important; }
+.jm-bt-digitar.on { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--borda)); box-shadow: 0 0 14px rgba(227,38,60,.25); }
