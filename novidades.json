@@ -1,9 +1,9 @@
 {
-  "titulo": "Time do Jarvis",
+  "titulo": "Google dos clientes no Jarvis",
   "itens": [
-    "Nova lista com os 15 agentes, um embaixo do outro, mostrando quem está pronto e o que falta para cada um (Mais → Ajustes).",
-    "Agente Google Meu Negócio: já sabe dar nota de 0 a 100 para o perfil de qualquer empresa no Google (fotos, horário, site, telefone, nota e avaliações). Começa a funcionar quando a chave do Google for colada.",
-    "Novo campo Conexões do Google em Ajustes, com botão para testar a chave.",
-    "O Jarvis consegue usar o agente do Google sozinho quando você pedir para analisar o Google de uma empresa."
+    "O agente Google Meu Negócio agora usa a mesma conta do Jarvis do artefato: lê o Perfil da Empresa de todos os seus clientes.",
+    "Em Ajustes → Time do Jarvis → 'Ver o Google dos clientes': saúde de 0 a 100, nota, avaliações, avaliações sem resposta e o que falta arrumar.",
+    "Pergunte por voz: 'Jarvis, como está o Google da Quiro Leste?' que ele consulta sozinho.",
+    "Sem internet, mostra a última leitura guardada."
   ]
 }

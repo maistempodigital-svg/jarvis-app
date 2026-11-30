@@ -78,7 +78,45 @@ export async function saudeDoPerfil(texto) {
   return { achou: true, empresa: e, saude: avaliarSaude(e), outras: lista.slice(1).map((x) => x.nome + " — " + x.endereco) };
 }
 
+/* ---------- clientes: a mesma conta do Jarvis do artefato ----------
+   O robô "agk-central" (GitHub) já lê o Perfil da Empresa de cada cliente pela conta maistempodigital
+   (API oficial do Google Business Profile, grátis) 3 vezes por dia e grava dados/painel.json. O app só lê. */
+const CENTRAL = "https://raw.githubusercontent.com/maistempodigital-svg/agk-central/main/dados/painel.json";
+async function pegar(url) {
+  if (ehAndroid()) { const r = await CapacitorHttp.get({ url, headers: { "Cache-Control": "no-cache" } }); if (r.status !== 200) throw new Error("erro " + r.status); return typeof r.data === "string" ? JSON.parse(r.data) : r.data; }
+  const r = await fetch(url + "?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error("erro " + r.status); return r.json();
+}
+export async function clientesGoogle() {
+  try { const d = await pegar(CENTRAL); try { localStorage.setItem("jmGoogleCentral", JSON.stringify(d)); } catch (e) {} return d; }
+  catch (e) {
+    registrar("google", "não li os dados do robô: " + e.message, e);
+    try { const d = JSON.parse(localStorage.getItem("jmGoogleCentral") || "null"); if (d) return { ...d, doCache: true }; } catch (x) {}
+    throw new Error("Não consegui ler os dados do Google agora (sem internet?).");
+  }
+}
+export function resumoCliente(c) {
+  const s = c.saude || {};
+  return {
+    nome: c.nome, ativo: c.ativo, nota: c.media, avaliacoes: c.total, novas30dias: c.novas_30d, saude: s.geral ?? null,
+    areas: (s.areas || []).map((a) => a.nome + ": " + (a.nota == null ? "sem dado" : a.nota)),
+    problemas: (s.checks || []).filter((k) => !k.ok).map((k) => k.titulo + (k.acao ? " → " + k.acao : "")),
+    semResposta: (c.sem_resposta || []).length, fotos: c.fotos && c.fotos.total, postsRecentes: (c.posts || []).length, erro: c.erro,
+  };
+}
+
 /** Ferramentas que o Jarvis (Claude) pode usar sozinho. */
+export const ferramentasClientesGoogle = [
+  {
+    name: "google_clientes",
+    description: "Agente Google Meu Negócio: lê o Perfil da Empresa no Google de TODOS os clientes da AGK (dados reais coletados pelo robô 3x por dia): nota, nº de avaliações, avaliações sem resposta, saúde 0-100 por área e o que falta arrumar. Só leitura. Use para qualquer pergunta sobre o Google dos clientes.",
+    inputSchema: { type: "object", properties: { cliente: { type: "string", description: "Opcional: parte do nome do cliente" } } },
+    execute: async ({ cliente } = {}) => {
+      const d = await clientesGoogle();
+      let l = d.clientes || []; if (cliente) { const q = String(cliente).toLowerCase(); l = l.filter((c) => (c.nome || "").toLowerCase().includes(q) || c.chave === q); }
+      return { atualizado: d.atualizado, clientes: l.map(resumoCliente) };
+    },
+  },
+];
 export const ferramentasGoogle = [
   {
     name: "google_saude_perfil",

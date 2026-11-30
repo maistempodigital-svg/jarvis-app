@@ -10,7 +10,7 @@ import { ditado } from "./ouvir.js";
 import { mcp, arquivos } from "./conexoes.js";
 import { lerChave, salvarChave } from "./cofre.js";
 import { blocoTimeHTML } from "./time.js";
-import { saudeDoPerfil, buscarEmpresas } from "./google.js";
+import { saudeDoPerfil, buscarEmpresas, clientesGoogle, resumoCliente } from "./google.js";
 import { config, mudarConfig } from "./config.js";
 import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades } from "./atualizar.js";
 import { nomePlataforma, ehAndroid } from "./plataforma.js";
@@ -198,6 +198,15 @@ document.addEventListener("click", async (e) => {
     avisar("Testando com o Google…");
     try { const l = await buscarEmpresas("AGK Vendas São Paulo", 1); avisar(l.length ? "Chave do Google funcionando ✓" : "A chave funciona, mas a busca de teste não achou nada."); }
     catch (x) { avisar(x.message); }
+  }
+  else if (b.dataset.jmGmnClientes !== undefined) {
+    avisar("Lendo o Google dos clientes…");
+    try {
+      const d = await clientesGoogle(); const abrir = (0, eval)("holoAbrir");
+      const quando = d.atualizado ? new Date(d.atualizado).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+      const itens = (d.clientes || []).filter((c) => c.ativo).map((c) => { const r = resumoCliente(c); return `${r.nome}: saúde ${r.saude ?? "–"}/100 · nota ${r.nota ?? "–"} · ${r.avaliacoes} avaliações` + (r.semResposta ? ` · ${r.semResposta} sem resposta` : "") + (r.problemas[0] ? ` · falta: ${r.problemas[0]}` : ""); });
+      abrir({ tipo: "livre", titulo: "Google dos clientes", agente: "GOOGLE MEU NEGÓCIO", itens: itens.length ? itens : ["Nenhum cliente ativo no robô do Google."], texto: "Leitura do robô em " + quando + (d.doCache ? " (sem internet: última leitura guardada)" : "") });
+    } catch (x) { avisar(x.message); }
   }
   else if (b.dataset.jmGmn !== undefined) {
     const q = val("jmGmnBusca").trim(); if (!q) { avisar("Digite o nome da empresa e a cidade."); return; }
