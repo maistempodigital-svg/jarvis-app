@@ -19,7 +19,8 @@
     "@huggingface/transformers": "^4.3.2",
     "adm-zip": "^0.5.16",
     "capacitor-ouvido-agk": "file:plugins/ouvido",
-    "capacitor-secure-storage-plugin": "0.14.2"
+    "capacitor-secure-storage-plugin": "0.14.2",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

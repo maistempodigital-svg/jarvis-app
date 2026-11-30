@@ -3,7 +3,9 @@
 // aqui cada peça é entregue pelo app, sem depender do Claude.ai.
 import { db } from "./db.js";
 import { sample, testarChave } from "./cerebro.js";
-import { tts, listaParaPainel, todasPiper, vozBaixada, baixarVoz, falar, precarregar } from "./voz.js";
+import { tts, listaParaPainel, todasPiper, vozBaixada, baixarVoz, falar, precarregar, testarVoz, VOZES_MS } from "./voz.js";
+import { disponivelMS, listarGoogle, listarEleven } from "./nuvem.js";
+import { registrar, lerRegistro, limparRegistro, textoRegistro } from "./registro.js";
 import { ditado } from "./ouvir.js";
 import { mcp, arquivos } from "./conexoes.js";
 import { lerChave, salvarChave } from "./cofre.js";
@@ -19,10 +21,11 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const avisar = (t) => { try { window.toast ? window.toast(t, true) : console.log(t); } catch (e) {} };
 const redesenhar = () => { try { window.render && window.render(); } catch (e) {} };
 
-const situacao = { temChave: false, baixadas: {}, baixando: {}, teste: "", perm: null };
+const situacao = { temChave: false, baixadas: {}, baixando: {}, teste: "", perm: null, chaves: {}, listas: (() => { try { return JSON.parse(localStorage.getItem("jmListasVoz") || "{}"); } catch (e) { return {}; } })() };
 
 async function atualizarSituacao() {
   situacao.temChave = !!(await lerChave("anthropic"));
+  for (const k of ["google_tts", "elevenlabs"]) situacao.chaves[k] = !!(await lerChave(k));
   for (const v of todasPiper()) situacao.baixadas[v.id] = await vozBaixada(v);
   situacao.perm = await estadoPermissoes();
   redesenhar();
@@ -37,6 +40,10 @@ function blocoAjustes() {
     return `<div class="card jm-linha"><div style="flex:1"><b>${esc(v.nome)}</b><div class="pq">${esc(v.sub)} · ${estado}</div></div>${situacao.baixadas[v.id] ? (vozAtual() === v.id ? '<span class="jm-ok">em uso</span>' : `<button class="btn" data-jm-usar="${esc(v.id)}">Usar</button>`) : `<button class="btn pri" data-jm-baixar="${esc(v.id)}" ${b != null ? "disabled" : ""}>Baixar</button>`}</div>`;
   };
   const jarvis = todasPiper()[0], extras = todasPiper().slice(1);
+  const emUso = (id) => vozAtual() === id;
+  const linhaNuvem = (v) => `<div class="card jm-linha"><div style="flex:1"><b>${esc(v.nome)}</b><div class="pq">${esc(v.sub)}</div></div><button class="btn" data-jm-ouvir="${esc(v.id)}" aria-label="Ouvir">▶</button>${emUso(v.id) ? '<span class="jm-ok">em uso</span>' : `<button class="btn" data-jm-usar="${esc(v.id)}">Usar</button>`}</div>`;
+  const campoChave = (nome, rotulo, exemplo) => `<b>${rotulo}</b> ${situacao.chaves[nome] ? '<span class="jm-ok">guardada ✓</span>' : '<span class="jm-falta">opcional</span>'}
+      <div class="jm-fila"><input type="password" id="jmChave_${nome}" placeholder="${situacao.chaves[nome] ? "•••••••• (já guardada)" : exemplo}" autocomplete="off"><button class="btn pri" data-jm-salvar-chave="${nome}">Salvar</button>${situacao.chaves[nome] ? `<button class="btn" data-jm-apagar-chave="${nome}">Apagar</button>` : ""}</div>`;
   const P = situacao.perm;
   const linhaPerm = (tipo, nome, expl) => `<div class="card jm-linha"><div style="flex:1"><b>${nome}</b><div class="pq">${expl}</div></div>${P && P[tipo] ? '<span class="jm-ok">liberado ✓</span>' : `<button class="btn pri" data-jm-liberar="${tipo}">Liberar</button>`}</div>`;
   const hora = (id, v) => `<input type="time" id="${id}" value="${esc(v)}" style="max-width:120px">`;
@@ -48,14 +55,29 @@ function blocoAjustes() {
     <div class="jm-fila"><button class="btn" id="jmTestar" ${situacao.temChave ? "" : "disabled"}>Testar o cérebro</button>${situacao.temChave ? '<button class="btn" id="jmApagarChave">Apagar chave</button>' : ""}</div>
     ${situacao.teste ? `<div class="pq">${esc(situacao.teste)}</div>` : ""}
   </div>
-  <div class="rot">Voz do Jarvis</div>
-  <div class="sec lista" style="margin-top:0">${linhaVoz(jarvis)}${extras.map(linhaVoz).join("")}
-    <div class="card jm-caixa"><label class="jm-chave"><input type="checkbox" id="jmEfeito" ${c.efeitoJarvis ? "checked" : ""}> <span><b>Estilo Jarvis</b> · grave, calma, com leve efeito de computador</span></label>
+  <div class="rot">Voz do Jarvis · em uso: ${esc(nomeVoz(vozAtual()))}</div>
+  <div class="sec lista" style="margin-top:0">
+    <div class="card jm-caixa"><label class="jm-chave"><input type="checkbox" id="jmEfeito" ${c.efeitoJarvis ? "checked" : ""}> <span><b>Estilo Jarvis</b> · mais grave, com leve efeito de computador</span></label>
       <label class="pq">Velocidade da fala <input type="range" id="jmVelocidade" min="0.8" max="1.2" step="0.02" value="${c.velocidade}"></label>
-      <button class="btn" id="jmOuvirJarvis">▶ Ouvir o Jarvis</button></div>
+      <label class="jm-chave"><input type="checkbox" data-jm-cfg="revezar" ${c.revezar !== false ? "checked" : ""}> <span><b>Revezar</b>: se a voz escolhida falhar ou a cota acabar, usa a próxima (Microsoft → Google → ElevenLabs → offline)</span></label>
+      <button class="btn" id="jmOuvirJarvis">▶ Ouvir a voz em uso</button></div>
+    ${disponivelMS() ? `<div class="pq" style="margin:6px 4px 0"><b>Microsoft</b> · grátis, sem chave, precisa de internet</div>${VOZES_MS.map(linhaNuvem).join("")}` : '<div class="card jm-caixa pq">As vozes da Microsoft funcionam no app do celular e do computador.</div>'}
+    <div class="pq" style="margin:10px 4px 0"><b>Google</b> · cota grátis por mês (as "Chirp HD" são as mais naturais)</div>
+    <div class="card jm-caixa">${campoChave("google_tts", "Chave do Google (Text-to-Speech)", "AIza...")}
+      <button class="btn" id="jmListarGoogle" ${situacao.chaves.google_tts ? "" : "disabled"}>Carregar vozes do Google</button></div>
+    ${(situacao.listas.google || []).map(linhaNuvem).join("")}
+    <div class="pq" style="margin:10px 4px 0"><b>ElevenLabs</b> · a mais expressiva; cota grátis pequena</div>
+    <div class="card jm-caixa">${campoChave("elevenlabs", "Chave da ElevenLabs", "sk_...")}
+      <button class="btn" id="jmListarEleven" ${situacao.chaves.elevenlabs ? "" : "disabled"}>Carregar vozes da ElevenLabs</button></div>
+    ${(situacao.listas.eleven || []).map(linhaNuvem).join("")}
+    <div class="pq" style="margin:10px 4px 0"><b>Offline</b> · funciona sem internet (reserva)</div>
+    ${linhaVoz(jarvis)}${extras.map(linhaVoz).join("")}
     <div class="card jm-caixa"><b>Adicionar voz por link</b><div class="pq">Para uma voz nova (ex.: a sua voz treinada): cole o link do arquivo .onnx.</div>
       <div class="jm-fila"><input id="jmVozNome" placeholder="Nome (ex.: Minha voz)"><input id="jmVozLink" placeholder="https://…/voz.onnx"></div><button class="btn" id="jmVozAdd">Adicionar e baixar</button></div>
   </div>
+  <div class="rot">Registro de erros</div>
+  <div class="sec card jm-caixa">${(() => { const l = lerRegistro(); return l.length ? `<div class="pq">${l.length} erro(s) anotado(s). Os mais recentes:</div><div class="jm-registro">${l.slice(0, 8).map((r) => `<div><span class="pq">${esc(new Date(r.quando).toLocaleString("pt-BR"))} · ${esc(r.onde)}</span><br>${esc(r.msg)}</div>`).join("")}</div>` : '<div class="pq">Nenhum erro anotado. 👍</div>'; })()}
+    <div class="jm-fila"><button class="btn" id="jmCopiarRegistro">Copiar tudo</button><button class="btn" id="jmLimparRegistro">Limpar</button></div></div>
   <div class="rot">Avisos</div>
   <div class="sec lista" style="margin-top:0">
     ${ehAndroid() ? linhaPerm("notificacoes", "Notificações", "Sininho, lembretes e resumo do dia") + linhaPerm("sobreApps", "Aparecer sobre outros apps", "O Jarvis abre na frente quando for crítico") + linhaPerm("telaCheia", "Alertas em tela cheia", "Aviso crítico mesmo com a tela bloqueada") + linhaPerm("bateria", "Não economizar bateria", "Para o Jarvis não dormir") : '<div class="card jm-caixa pq">No computador os avisos aparecem no próprio programa.</div>'}
@@ -100,7 +122,17 @@ document.addEventListener("click", async (e) => {
     redesenhar();
   } else if (b.dataset.jmBaixar) { const v = todasPiper().find((x) => x.id === b.dataset.jmBaixar); if (v) baixarComProgresso(v); }
   else if (b.id === "jmEfeito") { mudarConfig({ efeitoJarvis: b.checked }); }
-  else if (b.dataset.jmUsar) { try { localStorage.setItem("agkVoz", "claude:" + b.dataset.jmUsar); } catch (x) {} try { (0, eval)('VOZ = "claude:' + b.dataset.jmUsar.replace(/[^\w:.-]/g, "") + '"'); } catch (x) {} redesenhar(); falar("Pronto, Adriano. Vou falar assim agora.", { voice: b.dataset.jmUsar }).catch(() => {}); }
+  else if (b.dataset.jmOuvir) { const id = b.dataset.jmOuvir; avisar("Gerando a voz…"); testarVoz(id, "Olá, Adriano. Eu sou o Jarvis. Para te ajudar, preciso de dois minutos. Está tudo pronto por aqui.").catch((x) => avisar("Essa voz falhou: " + ((x && x.message) || x))); }
+  else if (b.dataset.jmSalvarChave) { const n = b.dataset.jmSalvarChave, k = val("jmChave_" + n).trim(); if (!k) { avisar("Cole a chave primeiro."); return; } await salvarChave(n, k); await atualizarSituacao(); avisar("Chave guardada no cofre."); }
+  else if (b.dataset.jmApagarChave) { await salvarChave(b.dataset.jmApagarChave, ""); await atualizarSituacao(); avisar("Chave apagada deste aparelho."); }
+  else if (b.id === "jmListarGoogle" || b.id === "jmListarEleven") {
+    const g = b.id === "jmListarGoogle"; avisar("Buscando as vozes…");
+    try { situacao.listas[g ? "google" : "eleven"] = await (g ? listarGoogle() : listarEleven()); try { localStorage.setItem("jmListasVoz", JSON.stringify(situacao.listas)); } catch (x) {} redesenhar(); avisar("Vozes carregadas. Toque em ▶ para ouvir."); }
+    catch (x) { registrar("voz", (g ? "Google" : "ElevenLabs") + ": não listou as vozes: " + x.message, x); avisar("Não consegui: " + x.message); }
+  }
+  else if (b.id === "jmCopiarRegistro") { try { await navigator.clipboard.writeText(textoRegistro()); avisar("Registro copiado. Cole aqui no Claude para eu corrigir."); } catch (x) { avisar("Não consegui copiar."); } }
+  else if (b.id === "jmLimparRegistro") { limparRegistro(); redesenhar(); avisar("Registro limpo."); }
+  else if (b.dataset.jmUsar) { const u = b.dataset.jmUsar; mudarConfig(u.startsWith("ms:") ? { vozMs: u } : u.startsWith("google:") ? { vozGoogle: u } : u.startsWith("eleven:") ? { vozEleven: u } : {}); try { localStorage.setItem("agkVoz", "claude:" + b.dataset.jmUsar); } catch (x) {} try { (0, eval)('VOZ = "claude:' + b.dataset.jmUsar.replace(/[^\w:.-]/g, "") + '"'); } catch (x) {} redesenhar(); testarVoz(b.dataset.jmUsar, "Pronto, Adriano. Vou falar assim agora.").catch((x) => avisar("Essa voz falhou: " + x.message)); }
   else if (b.id === "jmVozAdd") {
     const nome = val("jmVozNome").trim(), link = val("jmVozLink").trim();
     if (!nome || !/^https:\/\/.+\.onnx$/i.test(link)) { avisar("Coloque um nome e um link https terminando em .onnx."); return; }
@@ -112,7 +144,7 @@ document.addEventListener("click", async (e) => {
   else if (b.id === "jmTesteSininho") { try { await Alerta.sininho({ quantidade: 2, texto: "Teste: 1 item para aprovar, 1 tarefa hoje. Toque para o Jarvis te contar." }); avisar("Olhe a barra do celular."); } catch (x) { avisar("Libere as notificações primeiro."); } }
   else if (b.id === "jmTesteCritico") { avisar("Em 5 segundos chega o alerta. Pode sair do app para ver."); setTimeout(() => alertaCritico("Teste: informação crítica", "Exemplo: avaliação negativa de 1 estrela. Toque para o Jarvis te contar.", true), 5000); }
   else if (b.id === "jmTour") { try { (0, eval)("tour")(0); } catch (x) {} }
-  else if (b.id === "jmOuvirJarvis") { falar("Olá, Adriano. Eu sou o Jarvis. Todos os sistemas estão funcionando.", { voice: todasPiper()[0].id }).catch(() => {}); }
+  else if (b.id === "jmOuvirJarvis") { falar("Olá, Adriano. Eu sou o Jarvis. Todos os sistemas estão funcionando. Pra começar, é só me chamar.", { voice: vozAtual() }).catch(() => {}); }
   else if (b.id === "jmProcurar") {
     const r = await procurarAtualizacao(avisar); if (!r.nova) avisar(r.motivo ? "Sem atualização: " + r.motivo : "Você já está na versão mais nova.");
   }
@@ -150,7 +182,9 @@ let agendado = false;
 new MutationObserver(() => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; aplicarDigitar(); medirMenu(); }); }).observe(document.documentElement, { childList: true, subtree: true });
 window.addEventListener("resize", medirMenu);
 
-function vozAtual() { try { return String(localStorage.getItem("agkVoz") || "claude:piper:faber").replace(/^claude:/, ""); } catch (e) { return "piper:faber"; } }
+function nomeVoz(id) { const v = [...VOZES_MS, ...todasPiper(), ...(situacao.listas.google || []), ...(situacao.listas.eleven || [])].find((x) => x.id === id); return v ? v.nome : id; }
+function vozPadrao() { return disponivelMS() ? "ms:pt-BR-AntonioNeural" : "piper:faber"; }
+function vozAtual() { try { const v = String(localStorage.getItem("agkVoz") || "").replace(/^claude:/, ""); return v && !/^(buttery|rounded|glassy|airy)$/.test(v) ? v : vozPadrao(); } catch (e) { return vozPadrao(); } }
 /** O Jarvis fala um texto pronto (tour, avisos) com a voz offline — não gasta crédito. */
 function narrar(texto) { if (config().tourFalado === false || texto == null || !String(texto).trim()) return; falar(String(texto || ""), { voice: vozAtual() }).catch(() => {}); }
 
@@ -167,4 +201,9 @@ window.JARVIS_MOTOR = { versao: VERSAO, vozes: listaParaPainel, blocoAjustes, bo
   if (!situacao.temChave) setTimeout(() => avisar("Para o Jarvis pensar, cole a chave do Claude em Ajustes → Motor do Jarvis."), 2500);
   procurarAtualizacao(avisar).catch(() => {});
   iniciarAvisos().catch(() => {});
+  try {
+    // 1ª vez com as vozes novas: troca a Faber (robótica) pela Microsoft Antônio, se disponível
+    if (!localStorage.getItem("jmMigrouVoz")) { localStorage.setItem("jmMigrouVoz", "1"); if (/piper:faber$/.test(localStorage.getItem("agkVoz") || "")) localStorage.removeItem("agkVoz"); }
+    if (!localStorage.getItem("agkVoz")) (0, eval)('VOZ = "claude:' + vozPadrao() + '"');
+  } catch (e) {}
 })();

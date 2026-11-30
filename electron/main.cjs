@@ -116,6 +116,37 @@ ipcMain.handle("atualizacao:manifesto", async (_e, url) => {
   return r.json();
 });
 
+/* ---------- voz neural da Microsoft (grátis, sem chave; não oficial) ---------- */
+const crypto = require("crypto");
+const MS_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4", MS_CHROME = "143.0.3650.75";
+function msGec() { let s = Math.floor(Date.now() / 1000) + 11644473600; s -= s % 300; return crypto.createHash("sha256").update(String(s) + "0000000" + MS_TOKEN, "ascii").digest("hex").toUpperCase(); }
+const msAgora = () => new Date().toUTCString().replace("GMT", "GMT+0000 (Coordinated Universal Time)");
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+ipcMain.handle("voz:microsoft", (_e, { texto, voz, taxa, tom }) => new Promise((ok, falha) => {
+  const WebSocket = require("ws");
+  const maior = MS_CHROME.split(".")[0];
+  const url = `wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${MS_TOKEN}&Sec-MS-GEC=${msGec()}&Sec-MS-GEC-Version=1-${MS_CHROME}&ConnectionId=${crypto.randomUUID().replace(/-/g, "")}`;
+  const ws = new WebSocket(url, { headers: {
+    "User-Agent": `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${maior}.0.0.0 Safari/537.36 Edg/${maior}.0.0.0`,
+    Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold", Pragma: "no-cache", "Cache-Control": "no-cache", "Accept-Language": "en-US,en;q=0.9",
+    Cookie: `muid=${crypto.randomBytes(16).toString("hex").toUpperCase()};` } });
+  const partes = []; let fim = false;
+  const tempo = setTimeout(() => { if (!fim) { fim = true; try { ws.terminate(); } catch (e) {} falha(new Error("a Microsoft demorou demais")); } }, 30000);
+  ws.on("open", () => {
+    const ts = msAgora();
+    ws.send(`X-Timestamp:${ts}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n`);
+    const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-BR'><voice name='${esc(voz || "pt-BR-AntonioNeural")}'><prosody pitch='${tom || "+0Hz"}' rate='${taxa || "+0%"}' volume='+0%'>${esc(texto)}</prosody></voice></speak>`;
+    ws.send(`X-RequestId:${crypto.randomUUID().replace(/-/g, "")}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${ts}Z\r\nPath:ssml\r\n\r\n${ssml}`);
+  });
+  ws.on("message", (m, binario) => {
+    if (!binario) { if (String(m).includes("Path:turn.end")) { fim = true; clearTimeout(tempo); ws.close(); partes.length ? ok(Buffer.concat(partes).toString("base64")) : falha(new Error("a Microsoft não devolveu áudio")); } return; }
+    const b = Buffer.from(m); if (b.length < 2) return; const n = b.readUInt16BE(0);
+    if (String(b.subarray(2, 2 + n)).includes("Path:audio")) partes.push(b.subarray(2 + n));
+  });
+  ws.on("error", (e) => { if (!fim) { fim = true; clearTimeout(tempo); falha(new Error("voz da Microsoft indisponível: " + e.message)); } });
+  ws.on("close", (c) => { if (!fim) { fim = true; clearTimeout(tempo); falha(new Error("a Microsoft fechou a conexão (" + c + ")")); } });
+}));
+
 /* ---------- janela e bandeja ---------- */
 let janela = null, bandeja = null, saindo = false;
 function abrirJanela() {
