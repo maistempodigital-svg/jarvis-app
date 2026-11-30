@@ -121,4 +121,7 @@ html = html.replace("try { VOZ = localStorage.getItem(\"agkVoz\") || VOZ; } catc
 html = html.replace(/<title>[^<]*<\/title>/, "<title>Jarvis AGK</title>");
 fs.writeFileSync(path.join(www, "index.html"), html);
 fs.writeFileSync(path.join(www, "versao.json"), JSON.stringify({ versao, montado: new Date().toISOString() }));
+// novidades desta versão (o Jarvis apresenta depois de atualizar)
+let nov = {}; try { nov = JSON.parse(fs.readFileSync(path.join(raiz, "novidades.json"), "utf8")); } catch (e) {}
+fs.writeFileSync(path.join(www, "novidades.json"), JSON.stringify({ versao, ...nov }));
 console.log("www/ montada · versão " + versao);

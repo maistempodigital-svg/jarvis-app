@@ -10,7 +10,7 @@ import { ditado } from "./ouvir.js";
 import { mcp, arquivos } from "./conexoes.js";
 import { lerChave, salvarChave } from "./cofre.js";
 import { config, mudarConfig } from "./config.js";
-import { VERSAO, avisarQueAbriu, procurarAtualizacao } from "./atualizar.js";
+import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades } from "./atualizar.js";
 import { nomePlataforma, ehAndroid } from "./plataforma.js";
 import { iniciarAvisos, estadoPermissoes, liberar, alertaCritico, atualizarSininho, agendarResumo, jarvisFala, Alerta } from "./avisos.js";
 
@@ -199,7 +199,8 @@ window.JARVIS_MOTOR = { versao: VERSAO, vozes: listaParaPainel, blocoAjustes, bo
   if (!situacao.baixadas[padrao.id]) baixarComProgresso(padrao);
   else setTimeout(() => precarregar(padrao).catch(() => {}), 1500); // deixa a voz pronta na memória
   if (!situacao.temChave) setTimeout(() => avisar("Para o Jarvis pensar, cole a chave do Claude em Ajustes → Motor do Jarvis."), 2500);
-  procurarAtualizacao(avisar).catch(() => {});
+  apresentarNovidades().catch(() => {});
+  setTimeout(() => procurarAtualizacao(avisar).catch(() => {}), 8000);
   iniciarAvisos().catch(() => {});
   try {
     // 1ª vez com as vozes novas: troca a Faber (robótica) pela Microsoft Antônio, se disponível

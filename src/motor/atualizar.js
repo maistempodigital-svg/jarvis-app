@@ -19,6 +19,22 @@ async function lerManifesto(url) {
   return (await fetch(url, { cache: "no-store" })).json();
 }
 
+// não atualiza no meio de uma conversa (ouvindo, pensando ou falando)
+function ocupado() { try { const S = (0, eval)("S"); return !!(S && (S.fase === "ouvindo" || S.fase === "pensando" || S.falando)); } catch (e) { return false; } }
+
+/** Depois de atualizar: o Jarvis apresenta as novidades num holograma e fala. */
+export async function apresentarNovidades() {
+  let visto = ""; try { visto = localStorage.getItem("jmVersaoVista") || ""; } catch (e) {}
+  try { localStorage.setItem("jmVersaoVista", VERSAO); } catch (e) {}
+  if (!visto || !maior(VERSAO, visto)) return; // primeira instalação ou mesma versão: nada a apresentar
+  let n = {}; try { n = await (await fetch("novidades.json", { cache: "no-store" })).json(); } catch (e) { return; }
+  const itens = (n.itens || []).slice(0, 8); if (!itens.length) return;
+  setTimeout(() => {
+    try { const abrir = (0, eval)("holoAbrir"); if (typeof abrir === "function") abrir({ tipo: "livre", titulo: (n.titulo || "Novidades") + " · " + VERSAO, agente: "JARVIS", itens, texto: "Atualização concluída. Veja o que melhorou:" }); } catch (e) {}
+    try { const f = (0, eval)("falar"); if (typeof f === "function") f("Atualização concluída, Adriano. Agora " + itens.slice(0, 3).map((x) => x.split(":")[0].toLowerCase()).join("; ") + ". Os detalhes estão no holograma."); } catch (e) {}
+  }, 3500);
+}
+
 /** Procura versão nova. Devolve { nova: false } ou { nova: true, versao, aplicada }. */
 export async function procurarAtualizacao(aviso) {
   const url = config().urlAtualizacao;
@@ -28,16 +44,23 @@ export async function procurarAtualizacao(aviso) {
   catch (e) { return { nova: false, motivo: "sem internet" }; }
   if (!m || !m.versao || !maior(m.versao, VERSAO)) return { nova: false };
   if (m.zip && !/^https:\/\/github\.com\/maistempodigital-svg\/jarvis-app\/releases\/download\//.test(m.zip)) return { nova: false, motivo: "pacote de origem não permitida" };
+  const anunciar = () => new Promise((ok) => {
+    const fala = "Adriano, vou aplicar uma atualização de melhoria para o nosso sistema ficar cada vez melhor. Volto em instantes.";
+    aviso && aviso("Atualizando o Jarvis para a versão " + m.versao + "…");
+    try { const f = (0, eval)("falar"); if (typeof f === "function") f(fala); } catch (e) {}
+    setTimeout(ok, 7000);
+  });
   if (ehAndroid() && m.zip) {
     const b = await CapacitorUpdater.download({ url: m.zip, version: m.versao });
-    await CapacitorUpdater.next({ id: b.id }); // entra quando o app for aberto de novo
-    aviso && aviso(`Jarvis ${m.versao} baixado. Feche e abra o app para usar.`);
-    return { nova: true, versao: m.versao, aplicada: "ao reabrir" };
+    if (ocupado()) { await CapacitorUpdater.next({ id: b.id }); aviso && aviso(`Atualização ${m.versao} pronta: entra quando você reabrir o app.`); return { nova: true, versao: m.versao, aplicada: "ao reabrir" }; }
+    await anunciar();
+    await CapacitorUpdater.set({ id: b.id }); // recarrega já com a versão nova
+    return { nova: true, versao: m.versao, aplicada: "agora" };
   }
   if (ehPC() && m.zip) {
     await window.jarvisPC.atualizarTelas(m.zip, m.versao);
-    aviso && aviso(`Jarvis ${m.versao} instalado. Recarregando…`);
-    setTimeout(() => location.reload(), 1500);
+    if (!ocupado()) { await anunciar(); location.reload(); }
+    else aviso && aviso(`Atualização ${m.versao} pronta: entra quando você reabrir o programa.`);
     return { nova: true, versao: m.versao, aplicada: "agora" };
   }
   return { nova: true, versao: m.versao, aplicada: "o link já abre sempre a versão nova" };

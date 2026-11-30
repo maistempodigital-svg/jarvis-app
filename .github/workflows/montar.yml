@@ -70,9 +70,11 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "../saida/Jarvis-AGK-$VERSAO-TESTE.apk"
           fi
       - name: Pacote de atualização automática (telas)
+        env:
+          REPO: ${{ github.repository }}
         run: |
           cd www && zip -qr "../saida/telas-$VERSAO.zip" . && cd ..
-          echo "{\"versao\":\"$VERSAO\",\"zip\":\"https://github.com/${{ github.repository }}/releases/download/v$VERSAO/telas-$VERSAO.zip\"}" > saida/manifesto.json
+          node -e 'const fs=require("fs");let n={};try{n=JSON.parse(fs.readFileSync("novidades.json","utf8"))}catch(e){};fs.writeFileSync("saida/manifesto.json",JSON.stringify({versao:process.env.VERSAO,zip:"https://github.com/"+process.env.REPO+"/releases/download/v"+process.env.VERSAO+"/telas-"+process.env.VERSAO+".zip",novidades:n.itens||[]}))' 
       - uses: actions/upload-artifact@v4
         with: { name: android, path: saida/, retention-days: 7 }
       - name: Guardar o registro do erro
