@@ -1,11 +1,9 @@
 {
-  "titulo": "Melhorias desta versão",
+  "titulo": "Jarvis agora na nuvem",
   "itens": [
-    "Vozes neurais mais naturais: Microsoft (grátis), Google e ElevenLabs, com revezamento automático",
-    "Registro de erros em Ajustes: tudo que falhar fica anotado para corrigir",
-    "Avisos: sininho, alerta crítico, lembretes, resumo do dia e horário de silêncio",
-    "Tour falado pelo Jarvis em Ajustes e no ponto de interrogação",
-    "Apagar sempre pede duas confirmações",
-    "Atualizações chegam sozinhas e o Jarvis avisa e apresenta as novidades"
+    "Login com e-mail e senha: tudo fica igual no celular, no computador e no link.",
+    "Seus dados ficam guardados na nuvem (Supabase) e sincronizam na hora.",
+    "Sem internet continua funcionando; quando a internet volta, ele envia o que ficou guardado.",
+    "Os erros do app também vão para a nuvem, para eu poder corrigir de longe."
   ]
 }

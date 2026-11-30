@@ -2,12 +2,14 @@
 // Etapa 1: ficam guardados no próprio aparelho.
 // Etapa 2: trocar o "guardador" pelo Supabase (mesmos nomes de função) e tudo passa a sincronizar
 // entre celular, computador e o link, na hora.
+import { enviar } from "./sincronia.js";
 const PREFIXO = "jarvisDB:";
 const ouvintesDoc = new Map(), ouvintesCol = new Map();
 
 const guardador = {
   ler(caminho) { try { const v = localStorage.getItem(PREFIXO + caminho); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
-  gravar(caminho, dados) { try { if (dados == null) localStorage.removeItem(PREFIXO + caminho); else localStorage.setItem(PREFIXO + caminho, JSON.stringify(dados)); } catch (e) { console.warn("db cheio?", e); } },
+  gravarLocal(caminho, dados) { try { if (dados == null) localStorage.removeItem(PREFIXO + caminho); else localStorage.setItem(PREFIXO + caminho, JSON.stringify(dados)); } catch (e) { console.warn("db cheio?", e); } },
+  gravar(caminho, dados) { this.gravarLocal(caminho, dados); enviar(caminho, dados); }, // aparelho + nuvem
   listar(colecao) {
     const pre = PREFIXO + colecao + "/", saida = [];
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(pre) && !k.slice(pre.length).includes("/")) saida.push(k.slice(pre.length)); }
@@ -65,4 +67,11 @@ function collection(caminho) {
   };
 }
 
-export const db = { doc, collection, onde: "aparelho" };
+/** Chamado pela sincronia quando algo muda na nuvem (outro aparelho, robô): grava aqui e avisa a tela. */
+export function aplicarDaNuvem(caminho, dados) {
+  const atual = guardador.ler(caminho);
+  if (JSON.stringify(atual) === JSON.stringify(dados)) return;
+  guardador.gravarLocal(caminho, dados); avisar(caminho);
+}
+
+export const db = { doc, collection, onde: "aparelho + nuvem" };

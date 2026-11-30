@@ -2,6 +2,9 @@
 // aparece em Ajustes → Registro de erros, e dá para copiar e mandar para o Claude corrigir.
 const CHAVE = "jarvisRegistro";
 const MAX = 200;
+let extra = null;
+/** Outra saída para os erros (ex.: nuvem). */
+export function aoRegistrar(f) { extra = f; }
 
 export function lerRegistro() { try { return JSON.parse(localStorage.getItem(CHAVE) || "[]"); } catch (e) { return []; } }
 export function limparRegistro() { try { localStorage.removeItem(CHAVE); } catch (e) {} }
@@ -12,6 +15,7 @@ export function registrar(onde, mensagem, detalhe) {
   if (detalhe) item.detalhe = String(detalhe && (detalhe.stack || detalhe.message || detalhe)).slice(0, 800);
   try { const l = lerRegistro(); l.unshift(item); localStorage.setItem(CHAVE, JSON.stringify(l.slice(0, MAX))); } catch (e) {}
   console.warn("[Jarvis]", item.onde, item.msg);
+  try { extra && extra(item); } catch (e) {}
   return item;
 }
 

@@ -12,6 +12,9 @@ import { lerChave, salvarChave } from "./cofre.js";
 import { config, mudarConfig } from "./config.js";
 import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades } from "./atualizar.js";
 import { nomePlataforma, ehAndroid } from "./plataforma.js";
+import { iniciarSincronia, entrar, criarConta, esqueciSenha, sair, logado, emailLogado, registrarNaNuvem } from "./sincronia.js";
+import { aplicarDaNuvem } from "./db.js";
+import { aoRegistrar } from "./registro.js";
 import { iniciarAvisos, estadoPermissoes, liberar, alertaCritico, atualizarSininho, agendarResumo, jarvisFala, Alerta } from "./avisos.js";
 
 const PECAS = { db, sample, tts, dictation: ditado, mcp, assets: arquivos };
@@ -31,6 +34,58 @@ async function atualizarSituacao() {
   redesenhar();
 }
 
+/* ---------- login (Supabase): e-mail + senha ---------- */
+const login = { modo: "entrar", email: "", erro: "", info: "", ocupado: false };
+function telaLogin() {
+  let el = document.getElementById("jmLogin");
+  if (!el) { el = document.createElement("div"); el.id = "jmLogin"; el.className = "jm-login"; document.body.appendChild(el); }
+  const criar = login.modo === "criar";
+  el.innerHTML = `<div class="jm-login-c">
+    <div class="jm-login-orb"></div>
+    <div class="orbi" style="letter-spacing:.3em;color:var(--red);font-size:12px">J.A.R.V.I.S · AGK</div>
+    <h2 style="margin:6px 0 4px">${criar ? "Criar sua conta" : "Entrar no Jarvis"}</h2>
+    <div class="pq">${criar ? "Uma vez só. Depois é só entrar em cada aparelho." : "Com login, tudo fica igual no celular, no computador e no link."}</div>
+    <input id="jmLoginEmail" type="email" inputmode="email" autocomplete="email" placeholder="seu@email.com" value="${esc(login.email)}">
+    <input id="jmLoginSenha" type="password" autocomplete="${criar ? "new-password" : "current-password"}" placeholder="${criar ? "crie uma senha (mín. 8)" : "sua senha"}">
+    <button class="btn pri" id="jmLoginOk" ${login.ocupado ? "disabled" : ""}>${login.ocupado ? "Aguarde…" : criar ? "Criar conta" : "Entrar"}</button>
+    ${login.info ? `<div class="pq" style="color:var(--ok)">${esc(login.info)}</div>` : ""}
+    ${login.erro ? `<div class="pq" style="color:var(--red)">${esc(login.erro)}</div>` : ""}
+    <button class="btn" id="jmLoginTroca">${criar ? "Já tenho conta: entrar" : "Primeira vez? Criar conta"}</button>
+    ${criar ? "" : '<button class="btn" id="jmLoginEsqueci" style="opacity:.8">Esqueci a senha</button>'}
+    <button class="btn" id="jmLoginDepois" style="opacity:.7">Agora não (usar só neste aparelho)</button></div>`;
+  setTimeout(() => { const i = document.getElementById(login.email ? "jmLoginSenha" : "jmLoginEmail"); i && i.focus(); }, 50);
+}
+const fecharLogin = () => { const el = document.getElementById("jmLogin"); el && el.remove(); };
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("#jmLogin button, [data-jm-entrar], [data-jm-sair]"); if (!b) return;
+  const val = (id) => (document.getElementById(id) || {}).value || "";
+  if (b.dataset.jmEntrar !== undefined) { login.modo = "entrar"; login.erro = login.info = ""; telaLogin(); return; }
+  if (b.dataset.jmSair !== undefined) { await sair(); avisar("Você saiu. Os dados continuam só neste aparelho."); redesenhar(); return; }
+  if (b.id === "jmLoginDepois") { try { localStorage.setItem("jmSemLogin", "1"); } catch (x) {} fecharLogin(); return; }
+  login.email = val("jmLoginEmail").trim() || login.email;
+  if (b.id === "jmLoginTroca") { login.modo = login.modo === "criar" ? "entrar" : "criar"; login.erro = login.info = ""; telaLogin(); return; }
+  if (b.id === "jmLoginEsqueci") {
+    if (!/^\S+@\S+\.\S+$/.test(login.email)) { login.erro = "Digite o seu e-mail primeiro."; telaLogin(); return; }
+    try { await esqueciSenha(login.email); login.info = "Mandei um e-mail para trocar a senha."; login.erro = ""; } catch (x) { login.erro = x.message; }
+    telaLogin(); return;
+  }
+  if (b.id === "jmLoginOk") {
+    const senha = val("jmLoginSenha");
+    if (!/^\S+@\S+\.\S+$/.test(login.email)) { login.erro = "Coloque um e-mail válido."; telaLogin(); return; }
+    if (senha.length < 8) { login.erro = "A senha precisa ter pelo menos 8 caracteres."; telaLogin(); return; }
+    login.ocupado = true; login.erro = login.info = ""; telaLogin();
+    try {
+      if (login.modo === "criar") {
+        const r = await criarConta(login.email, senha);
+        if (r.precisaConfirmar) { login.modo = "entrar"; login.info = "Conta criada! Abra o e-mail do Supabase, clique no link de confirmação e depois toque em Entrar."; }
+        else { fecharLogin(); avisar("Conta criada e conectada."); redesenhar(); return; }
+      } else { await entrar(login.email, senha); fecharLogin(); avisar("Pronto! Jarvis conectado à nuvem."); redesenhar(); return; }
+    } catch (x) { login.erro = x.message; if (!/incorretos|confirmar|8 caracteres/.test(x.message)) registrar("login", x.message, x); }
+    login.ocupado = false; telaLogin();
+  }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest && e.target.closest("#jmLogin input")) document.getElementById("jmLoginOk")?.click(); });
+
 /* ---------- bloco "Motor do Jarvis" dentro de Ajustes ---------- */
 function blocoAjustes() {
   const c = config();
@@ -48,6 +103,7 @@ function blocoAjustes() {
   const linhaPerm = (tipo, nome, expl) => `<div class="card jm-linha"><div style="flex:1"><b>${nome}</b><div class="pq">${expl}</div></div>${P && P[tipo] ? '<span class="jm-ok">liberado ✓</span>' : `<button class="btn pri" data-jm-liberar="${tipo}">Liberar</button>`}</div>`;
   const hora = (id, v) => `<input type="time" id="${id}" value="${esc(v)}" style="max-width:120px">`;
   return `<div class="rot">Motor do Jarvis · ${esc(nomePlataforma())} · versão ${esc(VERSAO)}</div>
+  <div class="sec card jm-caixa"><b>Conta na nuvem</b> ${logado() ? `<span class="jm-ok">conectado ✓</span><div class="pq">${esc(emailLogado())} · dados iguais em todos os aparelhos</div><button class="btn" data-jm-sair>Sair desta conta</button>` : `<span class="jm-falta">não conectado</span><div class="pq">Entre para sincronizar celular, computador e link.</div><button class="btn pri" data-jm-entrar>Entrar</button>`}</div>
   <div class="sec card jm-caixa">
     <b>Chave da API do Claude</b> ${situacao.temChave ? '<span class="jm-ok">guardada no cofre ✓</span>' : '<span class="jm-falta">falta colar</span>'}
     <div class="pq">Fica só neste aparelho, criptografada. Pegue em console.anthropic.com → API Keys.</div>
@@ -192,6 +248,9 @@ window.JARVIS_MOTOR = { versao: VERSAO, vozes: listaParaPainel, blocoAjustes, bo
 
 /* ---------- ao abrir ---------- */
 (async () => {
+  aoRegistrar(registrarNaNuvem);
+  try { const ok = await iniciarSincronia(aplicarDaNuvem); if (!ok && !localStorage.getItem("jmSemLogin")) setTimeout(telaLogin, 1200); }
+  catch (e) { registrar("nuvem", "não conectou: " + (e.message || e), e); }
   await avisarQueAbriu();
   await atualizarSituacao();
   // primeira vez: baixa a voz padrão (Faber) em segundo plano
