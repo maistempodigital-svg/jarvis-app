@@ -199,6 +199,7 @@ Deno.serve(async (req) => {
     // só o relógio do banco chama: confere o token guardado na tabela robo_token (ninguém de fora sabe)
     const { data: tk } = await sb.from("robo_token").select("token").eq("id", 1).maybeSingle();
     if (!tk?.token || req.headers.get("x-robo") !== tk.token) return new Response("proibido", { status: 403 });
+    if (!Deno.env.get("GOOGLE_SEGREDOS")) return new Response(JSON.stringify({ ok: true, aguardando: "segredo GOOGLE_SEGREDOS" }), { headers: { "Content-Type": "application/json" } });
     const empresas = await lista("empresas");
     await publicar(empresas);
     const sp = new Date(Date.now() - 3 * 3600e3), h = sp.getUTCHours();
