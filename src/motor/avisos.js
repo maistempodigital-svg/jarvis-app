@@ -65,10 +65,17 @@ export async function atualizarSininho() {
   if (!p.criticos) ultimoCritico = 0;
   if (p.total) agendarLembretes(p); else limparLembretes();
 }
+// Sem som de alarme (pedido do Adriano): com o app aberto, o Jarvis FALA o aviso;
+// com o app fechado, chega uma notificação normal e, ao tocar, o Jarvis fala.
 export async function alertaCritico(titulo, texto, forcar) {
-  if (!ehAndroid()) { chamar("toast", titulo + " — " + texto, true); return; }
+  const aberto = typeof document === "undefined" || document.visibilityState === "visible";
+  if (aberto || !ehAndroid()) {
+    chamar("toast", titulo + " — " + texto, true);
+    setTimeout(() => chamar("falar", "Atenção, Adriano. " + texto), 400);
+    return;
+  }
   if (!forcar && emSilencio() && config().criticoNoSilencio === false) return;
-  try { await Alerta.critico({ titulo, texto }); } catch (e) {}
+  try { await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e9), title: titulo, body: texto, channelId: "jarvis_lembretes", extra: { acao: "critico" } }] }); } catch (e) {}
 }
 
 /* ---------- lembretes com calma ---------- */
