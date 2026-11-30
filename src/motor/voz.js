@@ -1,9 +1,7 @@
 // Voz do Jarvis. Três tipos de voz, todas grátis e só do Brasil (pt-BR):
 //  - "piper:*"    vozes offline que rodam dentro do app (padrão: Faber, estilo Jarvis)
-//  - "aparelho:*" vozes do Google já instaladas no Android (Configurações → Voz do Google)
 //  - "pc:*"       vozes do Windows/navegador (o painel já cuida dessas)
 // O "estilo Jarvis" (grave, pausado, leve efeito metálico) é aplicado nas vozes offline.
-import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import { VOZES_PIPER, sintetizar, vozBaixada, baixarVoz, precarregar } from "./piper.js";
 import { config } from "./config.js";
 import { ehAndroid } from "./plataforma.js";
@@ -13,16 +11,6 @@ let estado = "idle";
 function mudarEstado(s) { estado = s; ouvintes.forEach((f) => { try { f({ state: s }); } catch (e) {} }); }
 
 /* ---------- lista de vozes ---------- */
-let vozesAparelho = [];
-export async function carregarVozesAparelho() {
-  if (!ehAndroid()) return [];
-  try {
-    const { voices } = await TextToSpeech.getSupportedVoices();
-    vozesAparelho = (voices || []).map((v, i) => ({ ...v, indice: i })).filter((v) => /^pt[-_]BR$/i.test(v.lang || ""));
-  } catch (e) { vozesAparelho = []; }
-  return vozesAparelho;
-}
-
 export function vozesExtras() { return (config().vozesExtras || []).map((v) => ({ id: "piper:extra:" + v.nome, nome: v.nome, sub: "Voz baixada por link · offline", onnx: v.onnx })); }
 export function todasPiper() { return [...VOZES_PIPER, ...vozesExtras()]; }
 
@@ -79,22 +67,16 @@ function tocar(amostras, taxa) {
 let atual = null, geracao = 0;
 const frases = (t) => (String(t).replace(/\s+/g, " ").match(/[^.!?;:]+[.!?;:]*/g) || []).map((s) => s.trim()).filter(Boolean);
 
-export function calar() { geracao++; try { atual && atual.stop(); } catch (e) {} atual = null; if (ehAndroid()) TextToSpeech.stop().catch(() => {}); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} mudarEstado("idle"); }
+export function calar() { geracao++; try { atual && atual.stop(); } catch (e) {} atual = null; try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} mudarEstado("idle"); }
 
 export async function falar(texto, opcoes = {}) {
   const id = String(opcoes.voice || "piper:faber");
   calar(); const minha = ++geracao;
   mudarEstado("speaking");
   try {
-    if (id.startsWith("aparelho:")) {
-      const uri = id.slice(9); if (!vozesAparelho.length) await carregarVozesAparelho();
-      const v = vozesAparelho.find((x) => (x.voiceURI || x.name) === uri);
-      await TextToSpeech.speak({ text: String(texto), lang: "pt-BR", rate: config().velocidade, pitch: config().efeitoJarvis ? 0.9 : 1, voice: v ? v.indice : undefined, category: "playback" });
-      return;
-    }
     const voz = todasPiper().find((v) => v.id === id) || VOZES_PIPER[0];
-    // voz offline ainda baixando: fala já com a voz do aparelho (não deixa o Adriano esperando em silêncio)
-    if (!(await vozBaixada(voz))) { await falarReserva(texto); return; }
+    // voz do Jarvis ainda baixando: a resposta fica só por escrito (não troca para outra voz)
+    if (!(await vozBaixada(voz))) return;
     const partes = frases(texto);
     try {
       // gera a próxima frase enquanto a atual toca (começa a falar mais rápido)
@@ -106,24 +88,9 @@ export async function falar(texto, opcoes = {}) {
         await tocar(a.amostras, a.taxa); if (minha !== geracao) return;
       }
     } catch (e) {
-      // voz offline ainda não baixada ou falhou: fala com a voz do aparelho para nunca ficar mudo
-      console.warn("voz offline falhou, usando a do aparelho:", e);
-      if (minha !== geracao) return;
-      await falarReserva(texto);
+      console.warn("voz do Jarvis falhou:", e); // a resposta continua na tela
     }
   } finally { if (minha === geracao) mudarEstado("idle"); }
-}
-
-async function falarReserva(texto) {
-  if (ehAndroid()) { await TextToSpeech.speak({ text: String(texto), lang: "pt-BR", rate: config().velocidade, pitch: 0.9, category: "playback" }).catch(() => {}); return; }
-  await new Promise((ok) => {
-    try {
-      const s = window.speechSynthesis; if (!s) return ok();
-      const u = new SpeechSynthesisUtterance(String(texto)); u.lang = "pt-BR";
-      const v = s.getVoices().find((x) => /^pt[-_]br/i.test(x.lang)); if (v) u.voice = v;
-      u.onend = ok; u.onerror = ok; s.speak(u);
-    } catch (e) { ok(); }
-  });
 }
 
 /** Objeto no formato que o painel espera de claude.use("tts"). */
@@ -135,4 +102,3 @@ export const tts = {
 };
 
 export { VOZES_PIPER, vozBaixada, baixarVoz, precarregar };
-export const instalarVozesGoogle = () => (ehAndroid() ? TextToSpeech.openInstall() : Promise.resolve());

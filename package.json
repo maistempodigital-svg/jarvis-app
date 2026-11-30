@@ -12,10 +12,10 @@
     "pc:exe": "npm run build && electron-builder --win portable --publish never"
   },
   "dependencies": {
-    "@capacitor-community/text-to-speech": "8.0.2",
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@capgo/capacitor-updater": "^8.54.2",
+    "@huggingface/transformers": "^4.3.2",
     "adm-zip": "^0.5.16",
     "capacitor-ouvido-agk": "file:plugins/ouvido",
     "capacitor-secure-storage-plugin": "0.14.2"
@@ -39,10 +39,18 @@
       "www/**",
       "package.json",
       "!node_modules/@capacitor/**",
-      "!node_modules/@capacitor-community/**",
       "!node_modules/@capgo/**",
       "!node_modules/capacitor-secure-storage-plugin/**",
-      "!node_modules/capacitor-ouvido-agk/**"
+      "!node_modules/capacitor-ouvido-agk/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
+      "!node_modules/@huggingface/transformers/node_modules/onnxruntime-web/**",
+      "!node_modules/onnxruntime-web/**",
+      "!node_modules/@huggingface/transformers/dist/*.web*",
+      "!node_modules/@huggingface/transformers/dist/transformers.js",
+      "!node_modules/@huggingface/transformers/dist/transformers.min.js",
+      "!**/*.map"
     ],
     "win": {
       "target": "portable",
@@ -50,6 +58,11 @@
     },
     "portable": {
       "artifactName": "Jarvis-AGK-${version}.exe"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/**",
+      "node_modules/sharp/**",
+      "node_modules/@img/**"
+    ]
   }
 }

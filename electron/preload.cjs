@@ -5,5 +5,8 @@ contextBridge.exposeInMainWorld("jarvisPC", {
   ehPC: true,
   cofreLer: (nome) => ipcRenderer.invoke("cofre:ler", String(nome)),
   cofreSalvar: (nome, valor) => ipcRenderer.invoke("cofre:salvar", String(nome), String(valor || "")),
+  ouvidoEstado: () => ipcRenderer.invoke("ouvido:estado"),
+  ouvidoTranscrever: (amostras) => ipcRenderer.invoke("ouvido:transcrever", amostras),
+  ouvidoAoPreparar: (f) => { const h = (_e, d) => f(d); ipcRenderer.on("ouvido:preparando", h); return () => ipcRenderer.removeListener("ouvido:preparando", h); },
   atualizarTelas: (url, versao) => ipcRenderer.invoke("telas:atualizar", String(url), String(versao)),
 });

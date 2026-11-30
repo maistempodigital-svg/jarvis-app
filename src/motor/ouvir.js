@@ -2,7 +2,8 @@
 //  - Celular: "Ouvido" próprio (plugins/ouvido): ouve enquanto o botão está apertado,
 //    sem bipe e sem cortar nas pausas, mostrando o texto ao vivo.
 //  - Navegador (Chrome no notebook): reconhecimento de voz do Chrome.
-//  - Programa do Windows: ditado do próprio Windows (tecla Windows + H) numa caixinha.
+//  - Programa do Windows: gravador próprio — segura o microfone, fala, solta; o próprio PC entende
+//    (Whisper offline, grátis), mostrando o texto ao vivo enquanto você fala.
 import { Ouvido } from "capacitor-ouvido-agk";
 import { ehAndroid, ehPC } from "./plataforma.js";
 
@@ -48,18 +49,45 @@ function iniciarWeb() {
   reconWeb.start();
 }
 
-function iniciarPC() {
-  // O ditado do Windows (Windows + H) escreve em qualquer caixa de texto.
-  caixa = document.createElement("div");
-  caixa.className = "jm-ditado";
-  caixa.innerHTML = `<div class="jm-ditado-c"><b>Fale com o Jarvis</b><div class="jm-pq">Aperte <kbd>Windows</kbd> + <kbd>H</kbd> e fale. Depois solte o botão do Jarvis ou toque em Pronto.</div><textarea rows="3" placeholder="O que você falar aparece aqui…"></textarea><button type="button">Pronto</button></div>`;
-  document.body.appendChild(caixa);
-  const ta = caixa.querySelector("textarea"); setTimeout(() => ta.focus(), 50);
-  caixa.querySelector("button").onclick = () => fecharPC();
+/* ---------- gravador do computador ---------- */
+let pc = null; // { fluxo, ctx, no, pedacos, total, timer, ocupado }
+const juntar = (pedacos, total) => { const out = new Float32Array(total); let o = 0; for (const p of pedacos) { out.set(p, o); o += p.length; } return out; };
+async function iniciarPC() {
+  const est = await window.jarvisPC.ouvidoEstado().catch(() => ({}));
+  let fluxo;
+  try { fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+  catch (e) { throw erro("not_granted", "microfone bloqueado (Windows → Configurações → Privacidade → Microfone)"); }
+  const ctx = new AudioContext({ sampleRate: 16000 });
+  const fonte = ctx.createMediaStreamSource(fluxo);
+  const no = ctx.createScriptProcessor(4096, 1, 1);
+  pc = { fluxo, ctx, no, pedacos: [], total: 0, ocupado: false, timer: null, ultimoParcial: "" };
+  no.onaudioprocess = (ev) => { if (!pc) return; const d = new Float32Array(ev.inputBuffer.getChannelData(0)); pc.pedacos.push(d); pc.total += d.length; };
+  fonte.connect(no); no.connect(ctx.destination);
+  mostrarLegenda(est.pronto ? "" : "Pode falar… (preparando o ouvido na primeira vez)");
+  // texto ao vivo: a cada 2,5 s entende o que já foi falado
+  pc.timer = setInterval(async () => {
+    if (!pc || pc.ocupado || pc.total < 16000) return;
+    pc.ocupado = true;
+    try { const r = await window.jarvisPC.ouvidoTranscrever(juntar(pc.pedacos, pc.total)); if (pc && r.texto) { pc.ultimoParcial = r.texto; mostrarLegenda(r.texto); } } catch (e) {}
+    if (pc) pc.ocupado = false;
+  }, 2500);
 }
-function fecharPC() { if (!caixa) return; const t = caixa.querySelector("textarea").value; caixa.remove(); caixa = null; emitir(t); const f = fimPC; fimPC = null; f && f(); }
-/* soltar o botão não fecha a caixa: espera o Adriano tocar em Pronto (o ditado do Windows é mais lento) */
-function pararPC() { if (!caixa) return Promise.resolve(); return new Promise((ok) => { fimPC = ok; }); }
+async function pararPC() {
+  if (!pc) return;
+  const g = pc; pc = null;
+  clearInterval(g.timer);
+  try { g.no.disconnect(); g.fluxo.getTracks().forEach((t) => t.stop()); await g.ctx.close(); } catch (e) {}
+  if (g.total < 16000 * 0.4) { tirarLegenda(); emitir(""); return; } // menos de meio segundo: nada falado
+  mostrarLegenda((g.ultimoParcial ? g.ultimoParcial + " " : "") + "· entendendo…");
+  let texto = "";
+  try { texto = (await window.jarvisPC.ouvidoTranscrever(juntar(g.pedacos, g.total))).texto || ""; }
+  catch (e) { texto = g.ultimoParcial || ""; }
+  tirarLegenda();
+  emitir(texto);
+}
+if (ehPC() && window.jarvisPC.ouvidoAoPreparar) {
+  window.jarvisPC.ouvidoAoPreparar((d) => { if (legenda && d && !d.pronto && d.progresso) legenda.textContent = "Preparando o ouvido (só na primeira vez)… " + Math.round(d.progresso * 100) + "%"; });
+}
 
 /** Objeto no formato que o painel espera de claude.use("dictation"). */
 export const ditado = {

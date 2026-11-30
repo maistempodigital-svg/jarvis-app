@@ -55,6 +55,41 @@ ipcMain.handle("telas:atualizar", async (_e, urlZip, versao) => {
   return true;
 });
 
+/* ---------- ouvido do computador (Whisper offline, grátis) ----------
+   Entende o que o Adriano fala direto no PC, sem internet depois de baixado e sem chave.
+   Modelo "whisper-small" (~240 MB, baixa uma vez só na primeira abertura). */
+let asr = null, carregandoAsr = null;
+function avisarTela(canal, dados) { try { janela && janela.webContents.send(canal, dados); } catch (e) {} }
+function prepararOuvido() {
+  if (asr) return Promise.resolve(asr);
+  if (carregandoAsr) return carregandoAsr;
+  carregandoAsr = (async () => {
+    const { pipeline, env } = await import("@huggingface/transformers");
+    env.cacheDir = path.join(pastaUsuario(), "modelos");
+    env.allowLocalModels = false;
+    const arquivos = {};
+    asr = await pipeline("automatic-speech-recognition", "onnx-community/whisper-small", {
+      dtype: "q8", device: "cpu",
+      progress_callback: (p) => {
+        if (p && p.status === "progress" && p.file) { arquivos[p.file] = { l: p.loaded || 0, t: p.total || 0 };
+          const t = Object.values(arquivos).reduce((a, x) => a + x.t, 0), l = Object.values(arquivos).reduce((a, x) => a + x.l, 0);
+          avisarTela("ouvido:preparando", { progresso: t ? l / t : 0 }); }
+      },
+    });
+    avisarTela("ouvido:preparando", { pronto: true });
+    return asr;
+  })().catch((e) => { carregandoAsr = null; throw e; });
+  return carregandoAsr;
+}
+ipcMain.handle("ouvido:estado", () => ({ pronto: !!asr, carregando: !!carregandoAsr && !asr }));
+ipcMain.handle("ouvido:transcrever", async (_e, audio) => {
+  const amostras = audio instanceof Float32Array ? audio : new Float32Array(audio);
+  if (!amostras.length) return { texto: "" };
+  const m = await prepararOuvido();
+  const r = await m(amostras, { language: "portuguese", task: "transcribe", chunk_length_s: 30, stride_length_s: 5 });
+  return { texto: String((r && r.text) || "").trim() };
+});
+
 /* ---------- janela e bandeja ---------- */
 let janela = null, bandeja = null, saindo = false;
 function abrirJanela() {
@@ -89,6 +124,7 @@ app.whenReady().then(() => {
     bandeja.on("click", abrirJanela);
   } catch (e) {}
   globalShortcut.register("CommandOrControl+Shift+J", abrirJanela);
+  setTimeout(() => prepararOuvido().catch((e) => console.error("ouvido:", e)), 4000); // deixa o ouvido pronto
 });
 app.on("second-instance", abrirJanela);
 app.on("before-quit", () => { saindo = true; });

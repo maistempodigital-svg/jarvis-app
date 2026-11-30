@@ -36,7 +36,7 @@ jobs:
             npx cap add android
             M=android/app/src/main/AndroidManifest.xml
             # microfone + acesso ao reconhecimento de voz e às vozes do Google (Android 11+)
-            sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <queries>\n        <intent><action android:name="android.speech.RecognitionService" /></intent>\n        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>\n    </queries>#' $M
+            sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <queries>\n        <intent><action android:name="android.speech.RecognitionService" /></intent>\n    </queries>#' $M
             grep -q RECORD_AUDIO $M || { echo "::error::não consegui pôr a permissão do microfone"; exit 1; }
             # número da versão
             G=android/app/build.gradle
