@@ -1,10 +1,9 @@
 {
-  "titulo": "Time de 10 agentes e aprovação pelo app",
+  "titulo": "Clientes no Jarvis",
   "itens": [
-    "Novo time na esfera: Vega, Atlas, Íris, Luna, Orion, Eco, Cometa, Argos e Zênite, com o Jarvis no centro.",
-    "Aprovar respostas do Google pelo app: o Atlas escreve, o Argos confere e você aprova. O robô publica em até 20 minutos.",
-    "Modo automático por empresa (Ajustes): só com ele ligado o Atlas publica sozinho, e você recebe aviso de tudo que sair.",
-    "Avisos novos no celular: casos críticos, respostas para aprovar e o que saiu no automático.",
-    "Mais segurança: busca do Google pelo servidor (a chave não fica no aparelho), cadastro de contas novas fechado, limite de tentativas no login, proteções extras e correção de uma biblioteca com falha."
+    "A aba Clientes agora se monta sozinha: os perfis do Google que a sua conta administra aparecem automaticamente.",
+    "Novo botão + Adicionar: cadastre um cliente com WhatsApp, Google, página do Facebook e contas de anúncio.",
+    "Dentro de cada cliente, o botão Editar ligações completa ou muda as conexões.",
+    "Remover cliente pede confirmação dupla, e o histórico fica guardado."
   ]
 }
