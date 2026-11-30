@@ -1,0 +1,6 @@
+{
+  "nome": "jarvis-agk",
+  "url": "https://epvzelriqkrywayoxuin.supabase.co",
+  "chavePublica": "sb_publishable_7ElFDue_w6eUpzdu8dgP7A_0zru9qe8",
+  "obs": "A chave pública pode ficar no app: o acesso aos dados é protegido por login + regras (RLS). A chave secreta NUNCA vai para o código."
+}
