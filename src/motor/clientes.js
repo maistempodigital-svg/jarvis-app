@@ -1,5 +1,6 @@
 // CLIENTES DO JARVIS: a lista é montada sozinha a partir das conexões + o que o Adriano cadastrar à mão.
 // - Google: toda empresa que o robô do Google enxerga (coleção "empresas") vira cliente automaticamente.
+// - Meta: toda página do Facebook/Instagram que a chave da Meta enxerga (doc "meta/contas") também.
 // - Manual: "Adicionar cliente" (coleção "clientes"): nome, WhatsApp, Google, página do Facebook/Instagram e contas de anúncio.
 // - Tudo sincroniza na nuvem (celular, computador e link). Remover pede confirmação dupla.
 import { db } from "./db.js";
@@ -10,7 +11,8 @@ const slug = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const soNumeros = (t) => String(t || "").replace(/\D/g, "");
 const ids = (t) => String(t || "").split(/[\s,;]+/).map((x) => x.replace(/^act_/, "").replace(/\D/g, "")).filter((x) => x.length >= 6);
 
-let manuais = {}, empresas = {};
+let manuais = {}, empresas = {}, paginas = [];
+const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 function montar() {
   const lista = [], usados = new Set();
@@ -23,6 +25,16 @@ function montar() {
     if (usados.has(chave) || manuais[chave]) continue;
     lista.push({ id: chave, nome: e.nome || chave, google: chave, page: null, ads: [], whatsapp: e.whatsapp || null, auto: "google" });
   }
+  // Meta: toda página do Facebook/Instagram da sua chave vira cliente sozinha (dá para remover e adicionar de novo)
+  const paginasUsadas = new Set(Object.values(manuais).map((c) => c.page).filter(Boolean));
+  for (const p of paginas) {
+    if (!p.page_id || paginasUsadas.has(p.page_id)) continue;
+    const id = "meta" + p.page_id;
+    if (manuais[id]) continue; // removido ou editado à mão
+    const igual = lista.find((c) => !c.page && norm(c.nome) === norm(p.nome)); // mesma empresa que veio do Google
+    if (igual) { igual.page = p.page_id; continue; }
+    lista.push({ id, nome: String(p.nome || p.ig_user || p.page_id).trim(), google: null, page: p.page_id, ads: [], whatsapp: null, auto: "meta" });
+  }
   lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const CL = painel("CLIENTES"), CM = painel("CONTAS_META");
   if (!Array.isArray(CL)) { setTimeout(montar, 300); return; } // o painel ainda está carregando
@@ -34,6 +46,7 @@ function montar() {
 export function iniciarClientes() {
   db.collection("clientes").onSnapshot((q) => { manuais = {}; q.docs.forEach((d) => { manuais[d.id] = d.data(); }); montar(); });
   db.collection("empresas").onSnapshot((q) => { empresas = {}; q.docs.forEach((d) => { empresas[d.id] = d.data(); }); montar(); });
+  db.doc("meta/contas").onSnapshot((d) => { const m = d && d.exists ? d.data() : null; paginas = (m && Array.isArray(m.contas)) ? m.contas : []; montar(); });
 }
 
 /* ---------- formulário: adicionar / editar ---------- */
@@ -55,6 +68,7 @@ function formulario(id) {
     ${campo("Google Meu Negócio", `<select id="jmCliGoogle" style="width:100%;height:44px;border-radius:12px;border:1px solid var(--borda);background:var(--bg);color:var(--txt);margin-top:4px"><option value="">— não ligar —</option>${opcoesG}</select>`, Object.keys(empresas).length ? "Lista dos perfis que a sua conta do Google administra." : "Nenhum perfil do Google encontrado ainda.")}
     ${campo("Página do Facebook (ID)", inp("jmCliPage", atual ? atual.page : "", "Ex.: 109234805077683", 'inputmode="numeric"'), "Com a página ligada, o Instagram dela aparece na aba Postagem.")}
     ${campo("Contas de anúncio da Meta", inp("jmCliAds", atual ? (atual.ads || []).join(", ") : "", "Ex.: 1241216923333395", 'inputmode="numeric"'), "Se tiver mais de uma, separe por vírgula.")}
+    ${!atual && Object.entries(manuais).some(([, c]) => c.removido) ? `<div style="text-align:left;margin-top:14px"><span class="pq" style="font-weight:700">Ou traga de volta um que você tirou:</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${Object.entries(manuais).filter(([, c]) => c.removido).map(([k, c]) => `<button class="btn" style="height:34px;font-size:13px;padding:0 10px" data-jm-cli-voltar="${esc(k)}">↩ ${esc(c.nome || k)}</button>`).join("")}</div></div>` : ""}
     <button class="btn pri" id="jmCliSalvar" data-id="${esc(id || "")}" style="margin-top:14px">Salvar</button>
     ${atual ? `<button class="btn" id="jmCliRemover" data-id="${esc(id)}" style="color:var(--red)">Remover cliente</button>` : ""}
     <button class="btn" id="jmCliFechar">Cancelar</button></div>`;
@@ -63,12 +77,13 @@ function formulario(id) {
 export const abrirCliente = (id) => formulario(id || null);
 
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-jm-cli-novo], [data-jm-cli-editar], #jmCliSalvar, #jmCliRemover, #jmCliFechar"); if (!b) return;
+  const b = e.target.closest("[data-jm-cli-novo], [data-jm-cli-editar], [data-jm-cli-voltar], #jmCliSalvar, #jmCliRemover, #jmCliFechar"); if (!b) return;
   const toast = (t) => { try { painel("toast")(t, true); } catch (x) {} };
   const fechar = () => document.getElementById("jmCliForm")?.remove();
   if (b.dataset.jmCliNovo !== undefined) { e.stopPropagation(); formulario(null); return; }
   if (b.dataset.jmCliEditar) { e.stopPropagation(); formulario(b.dataset.jmCliEditar); return; }
   if (b.id === "jmCliFechar") { fechar(); return; }
+  if (b.dataset.jmCliVoltar) { const id = b.dataset.jmCliVoltar; await db.doc("clientes/" + id).set({ removido: false, voltou_em: new Date().toISOString() }, { merge: true }); fechar(); toast((manuais[id]?.nome || "Cliente") + " voltou para a lista."); return; }
   const val = (i) => (document.getElementById(i) || {}).value || "";
   if (b.id === "jmCliSalvar") {
     const nome = val("jmCliNome").trim().slice(0, 80);
@@ -88,7 +103,7 @@ document.addEventListener("click", async (e) => {
     let ok = false;
     try { ok = await painel("confirmar")(`Remover ${cl.nome} da lista de clientes?\n\nO histórico fica guardado e dá para adicionar de novo depois.`, "Remover", true); } catch (x) {}
     if (!ok) return;
-    await db.doc("clientes/" + id).set({ nome: cl.nome, google: cl.google || null, removido: true, removido_em: new Date().toISOString() }, { merge: true });
+    await db.doc("clientes/" + id).set({ nome: cl.nome, google: cl.google || null, page: cl.page || null, ads: cl.ads || [], removido: true, removido_em: new Date().toISOString() }, { merge: true });
     fechar(); try { const S = painel("S"); if (S && S.cli === id) { S.cli = null; painel("ir")("clientes"); } } catch (x) {}
     toast("Cliente removido da lista.");
   }

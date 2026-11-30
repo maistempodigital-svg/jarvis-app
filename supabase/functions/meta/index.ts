@@ -181,12 +181,22 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return resp({ erro: "método não permitido" }, 405);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, servicoKey());
-  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-  const { data: u } = await sb.auth.getUser(jwt);
-  if (!u?.user) return resp({ code: "auth", message: "faça login no Jarvis" }, 401);
   let corpo: { tool?: string; args?: any } = {};
   try { corpo = await req.json(); } catch { return resp({ code: "tool_error", message: "pedido inválido" }, 400); }
-  const { data: usados } = await sb.rpc("usar_limite", { p_dono: u.user.id, p_nome: "meta", p_max: LIMITE_DIA });
+  let dono = "";
+  const robo = req.headers.get("x-robo");
+  if (robo) {
+    // robôs do servidor (conferência e relatórios): só leitura, nunca muda nada na Meta
+    const { data: tk } = await sb.from("robo_token").select("token").eq("id", 1).maybeSingle();
+    if (!tk?.token || robo !== tk.token || !/^ads_get_/.test(String(corpo.tool || ""))) return resp({ code: "auth", message: "proibido" }, 403);
+    const { data: us } = await sb.auth.admin.listUsers({ perPage: 10 }); dono = us?.users?.[0]?.id || "";
+  } else {
+    const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: u } = await sb.auth.getUser(jwt);
+    if (!u?.user) return resp({ code: "auth", message: "faça login no Jarvis" }, 401);
+    dono = u.user.id;
+  }
+  const { data: usados } = await sb.rpc("usar_limite", { p_dono: dono, p_nome: "meta", p_max: LIMITE_DIA });
   if (usados === -1) return resp({ code: "rate_limited", message: "limite de segurança de chamadas à Meta por dia atingido" }, 429);
   try { return resp({ payload: await ferramenta(String(corpo.tool || ""), corpo.args || {}) }); }
   catch (e) { const x = e as ErroMeta; return resp({ code: x.code || "tool_error", message: String(x.message || e).slice(0, 300) }, 200); }
