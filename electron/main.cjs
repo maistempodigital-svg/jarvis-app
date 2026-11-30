@@ -168,7 +168,7 @@ app.whenReady().then(() => {
     const u = new URL(req.url);
     const base = pastaTelas();
     const alvo = path.resolve(base, "." + decodeURIComponent(u.pathname));
-    if (!alvo.startsWith(path.resolve(base))) return new Response("proibido", { status: 403 });
+    const raiz = path.resolve(base); if (alvo !== raiz && !alvo.startsWith(raiz + path.sep)) return new Response("proibido", { status: 403 });
     return net.fetch(pathToFileURL(alvo).toString());
   });
   // microfone liberado só para a tela do Jarvis

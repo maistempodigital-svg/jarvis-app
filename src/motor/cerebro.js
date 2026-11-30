@@ -4,6 +4,7 @@ import { lerChave } from "./cofre.js";
 import { config } from "./config.js";
 import { ferramentasGoogle, ferramentasClientesGoogle } from "./google.js";
 import { textoParaJarvis } from "./empresa.js";
+import { logado } from "./sincronia.js";
 
 const API = "https://api.anthropic.com/v1/messages";
 
@@ -42,7 +43,7 @@ export async function sample(mensagens, opcoes = {}) {
   const ferramentas = (opcoes.tools || []).filter((t) => t && t.name);
   // ferramentas do próprio app (agentes): entram quando a conexão delas existe
   if (opcoes.modelTier !== "quick") for (const t of ferramentasClientesGoogle) if (!ferramentas.some((x) => x.name === t.name)) ferramentas.push(t);
-  if (opcoes.modelTier !== "quick" && (await lerChave("google_maps"))) for (const t of ferramentasGoogle) if (!ferramentas.some((x) => x.name === t.name)) ferramentas.push(t);
+  if (opcoes.modelTier !== "quick" && (logado() || (await lerChave("google_maps")))) for (const t of ferramentasGoogle) if (!ferramentas.some((x) => x.name === t.name)) ferramentas.push(t);
   const defs = ferramentas.map((t) => ({ name: t.name, description: String(t.description || "").slice(0, 1024), input_schema: t.inputSchema || t.input_schema || { type: "object", properties: {} } }));
   const msgs = mensagens.map((m) => ({ role: m.role, content: m.content }));
   const baseEmpresa = opcoes.modelTier !== "quick" ? await textoParaJarvis() : "";

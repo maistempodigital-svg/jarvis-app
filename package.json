@@ -18,7 +18,7 @@
     "@capgo/capacitor-updater": "^8.54.2",
     "@huggingface/transformers": "^4.3.2",
     "@supabase/supabase-js": "^2.120.0",
-    "adm-zip": "^0.5.16",
+    "adm-zip": "^0.6.1",
     "capacitor-ouvido-agk": "file:plugins/ouvido",
     "capacitor-secure-storage-plugin": "0.14.2",
     "ws": "^8.23.1"

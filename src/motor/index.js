@@ -16,9 +16,9 @@ import { config, mudarConfig } from "./config.js";
 import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades } from "./atualizar.js";
 import { nomePlataforma, ehAndroid } from "./plataforma.js";
 import { iniciarSincronia, entrar, criarConta, esqueciSenha, sair, logado, emailLogado, registrarNaNuvem } from "./sincronia.js";
-import { aplicarDaNuvem } from "./db.js";
+import { aplicarDaNuvem, db as banco } from "./db.js";
 import { aoRegistrar } from "./registro.js";
-import { iniciarAvisos, estadoPermissoes, liberar, alertaCritico, atualizarSininho, agendarResumo, jarvisFala, Alerta } from "./avisos.js";
+import { ouvirAvisosDaNuvem, iniciarAvisos, estadoPermissoes, liberar, alertaCritico, atualizarSininho, agendarResumo, jarvisFala, Alerta } from "./avisos.js";
 
 const PECAS = { db, sample, tts, dictation: ditado, mcp, assets: arquivos };
 window.claude = { use: async (nome) => PECAS[nome] || null };
@@ -30,9 +30,10 @@ const redesenhar = () => { try { window.render && window.render(); } catch (e) {
 
 const situacao = { temChave: false, baixadas: {}, baixando: {}, teste: "", perm: null, chaves: {}, listas: (() => { try { return JSON.parse(localStorage.getItem("jmListasVoz") || "{}"); } catch (e) { return {}; } })() };
 
-let empresa = { base: "", extras: [] };
+let empresa = { base: "", extras: [] }, empresas = [];
 async function atualizarSituacao() {
   try { empresa = await lerBase(); } catch (e) {}
+  try { const q = await banco.collection("empresas").get(); empresas = q.docs.map((d) => ({ chave: d.id, ...d.data() })).sort((a, b) => String(a.nome).localeCompare(String(b.nome))); } catch (e) {}
   situacao.temChave = !!(await lerChave("anthropic"));
   for (const k of ["google_tts", "elevenlabs", "google_maps"]) situacao.chaves[k] = !!(await lerChave(k));
   for (const v of todasPiper()) situacao.baixadas[v.id] = await vozBaixada(v);
@@ -85,6 +86,8 @@ document.addEventListener("click", async (e) => {
     telaLogin(); return;
   }
   if (b.id === "jmLoginOk") {
+    const trava = Number(localStorage.getItem("jmLoginTrava") || 0);
+    if (Date.now() < trava) { login.erro = "Muitas tentativas. Espere " + Math.ceil((trava - Date.now()) / 60000) + " min e tente de novo."; telaLogin(); return; }
     const senha = val("jmLoginSenha");
     if (!/^\S+@\S+\.\S+$/.test(login.email)) { login.erro = "Coloque um e-mail válido."; telaLogin(); return; }
     if (senha.length < 8) { login.erro = "A senha precisa ter pelo menos 8 caracteres."; telaLogin(); return; }
@@ -94,8 +97,13 @@ document.addEventListener("click", async (e) => {
         const r = await criarConta(login.email, senha);
         if (r.precisaConfirmar) { login.modo = "entrar"; login.info = "Conta criada! Abra o e-mail do Supabase, clique no link de confirmação e depois toque em Entrar."; }
         else { fecharLogin(); avisar("Conta criada e conectada."); redesenhar(); return; }
-      } else { await entrar(login.email, senha); fecharLogin(); avisar("Pronto! Jarvis conectado à nuvem."); redesenhar(); return; }
-    } catch (x) { login.erro = x.message; if (!/incorretos|confirmar|8 caracteres/.test(x.message)) registrar("login", x.message, x); }
+      } else { await entrar(login.email, senha); localStorage.removeItem("jmLoginErros"); localStorage.removeItem("jmLoginTrava"); fecharLogin(); avisar("Pronto! Jarvis conectado à nuvem."); redesenhar(); return; }
+    } catch (x) {
+      login.erro = x.message; if (!/incorretos|confirmar|8 caracteres/.test(x.message)) registrar("login", x.message, x);
+      // proteção contra robô: 5 erros seguidos → espera 5 min (dobra a cada novo bloqueio, até 1 h)
+      const n = Number(localStorage.getItem("jmLoginErros") || 0) + 1; localStorage.setItem("jmLoginErros", String(n));
+      if (n % 5 === 0) { const min = Math.min(60, 5 * Math.pow(2, n / 5 - 1)); localStorage.setItem("jmLoginTrava", String(Date.now() + min * 60000)); login.erro = "Muitas tentativas erradas. Por segurança, espere " + min + " min."; }
+    }
     login.ocupado = false; telaLogin();
   }
 });
@@ -128,10 +136,13 @@ function blocoAjustes() {
     <textarea id="jmEmpresaExtra" rows="3" placeholder="Cole aqui um texto ou um link…" style="width:100%;margin-top:8px;border-radius:12px;border:1px solid var(--borda);background:var(--bg);color:var(--txt);padding:10px;font:13px/1.45 inherit"></textarea>
     <div class="jm-fila"><button class="btn pri" data-jm-empresa-add>Ensinar</button></div>
     ${empresa.extras.map((x) => `<div class="card jm-linha"><div style="flex:1"><b style="font-size:13px">${esc(x.fonte.length > 48 ? x.fonte.slice(0, 48) + "…" : x.fonte)}</b><div class="pq">${esc(x.texto.slice(0, 110))}…</div></div><button class="btn" data-jm-empresa-apagar="${esc(x.id)}">Apagar</button></div>`).join("")}</div>
+  <div class="sec card jm-caixa"><b>Aprovação e modo automático</b>
+    <div class="pq">Regra: tudo espera a sua aprovação na aba Aprovar. Só a empresa com o Modo automático ligado publica sem perguntar (respostas de 4 e 5 estrelas; nota baixa sempre passa por você). Mesmo no automático, você recebe aviso de tudo que sair. Nada sai de sexta 15h a sábado 20h.</div>
+    ${empresas.length ? empresas.map((e) => `<div class="card jm-linha"><div style="flex:1"><b style="font-size:14px">${esc(e.nome || e.chave)}</b><div class="pq">${e.auto ? "Automático: publica e te avisa" : "Pede aprovação"}${e.aprovadas_sem_mudar ? " · " + e.aprovadas_sem_mudar + " aprovadas sem mudar" : ""}</div></div><button class="btn ${e.auto ? "pri" : ""}" data-jm-auto="${esc(e.chave)}">${e.auto ? "Automático ✓" : "Ligar automático"}</button></div>`).join("") : '<div class="pq" style="margin-top:6px">As empresas aparecem aqui depois da primeira rodada do robô do Google com o app conectado.</div>'}</div>
   <div class="sec card jm-caixa"><b>Conexões do Google</b>
-    <div class="pq">Chave do Google Cloud com a <b>Places API (New)</b> ligada. Usada pelo agente Google Meu Negócio para ler a saúde dos perfis.</div>
-    ${campoChave("google_maps", "Chave do Google Maps", "AIza...")}
-    ${situacao.chaves.google_maps ? '<button class="btn" data-jm-testar-google style="margin-top:8px">Testar a chave</button>' : ""}</div>
+    <div class="pq">${logado() ? "Com login, a busca no Google Maps passa pelo servidor do Jarvis: a chave fica guardada lá (Supabase → Edge Functions → Secrets → GOOGLE_MAPS_KEY) e nunca no aparelho. Limite de segurança: 200 buscas por dia." : "Entre na sua conta para a chave ficar protegida no servidor. Sem login, dá para colar a chave aqui (fica só neste aparelho)."}</div>
+    ${logado() ? "" : campoChave("google_maps", "Chave do Google Maps", "AIza...")}
+    <button class="btn" data-jm-testar-google style="margin-top:8px">Testar a busca no Google</button></div>
   <div class="sec card jm-caixa">
     <b>Chave da API do Claude</b> ${situacao.temChave ? '<span class="jm-ok">guardada no cofre ✓</span>' : '<span class="jm-falta">falta colar</span>'}
     <div class="pq">Criptografada no aparelho e, com login, no seu cofre da nuvem: cola uma vez e vale no celular, no computador e no link. Pegue em console.anthropic.com → API Keys.</div>
@@ -211,6 +222,15 @@ document.addEventListener("click", async (e) => {
     avisar("Testando com o Google…");
     try { const l = await buscarEmpresas("AGK Vendas São Paulo", 1); avisar(l.length ? "Chave do Google funcionando ✓" : "A chave funciona, mas a busca de teste não achou nada."); }
     catch (x) { avisar(x.message); }
+  }
+  else if (b.dataset.jmAuto) {
+    const e = empresas.find((x) => x.chave === b.dataset.jmAuto); if (!e) return;
+    if (!e.auto) {
+      let ok = false; try { const c = (0, eval)("confirmar"); ok = await c(`Ligar o Modo automático de ${e.nome}?\n\nO Atlas vai publicar as respostas de 4 e 5 estrelas sem perguntar. Notas baixas continuam esperando você, e você recebe aviso de tudo que sair.`, "Ligar automático"); } catch (x) { ok = window.confirm("Ligar o modo automático?"); }
+      if (!ok) return;
+    }
+    await banco.doc("empresas/" + e.chave).set({ auto: !e.auto, auto_mudado_em: new Date().toISOString() }, { merge: true });
+    await atualizarSituacao(); avisar(e.auto ? "Modo automático desligado: tudo volta a pedir aprovação." : "Modo automático ligado. Vou te avisar de tudo que sair.");
   }
   else if (b.dataset.jmEmpresaSalvar !== undefined) { await salvarBase(val("jmEmpresaBase")); await atualizarSituacao(); avisar("Pronto, o Jarvis já sabe."); }
   else if (b.dataset.jmEmpresaAdd !== undefined) {
@@ -297,10 +317,11 @@ function vozAtual() { try { const v = String(localStorage.getItem("agkVoz") || "
 /** O Jarvis fala um texto pronto (tour, avisos) com a voz offline — não gasta crédito. */
 function narrar(texto) { if (config().tourFalado === false || texto == null || !String(texto).trim()) return; falar(String(texto || ""), { voice: vozAtual() }).catch(() => {}); }
 
-window.JARVIS_MOTOR = { blocoTime: () => blocoTimeHTML({ claude: situacao.temChave, google_maps: !!situacao.chaves.google_maps }, esc), versao: VERSAO, vozes: listaParaPainel, blocoAjustes, botaoDigitar, narrar, jarvisFala };
+window.JARVIS_MOTOR = { blocoTime: () => blocoTimeHTML({ claude: situacao.temChave, google_maps: logado() || !!situacao.chaves.google_maps }, esc), versao: VERSAO, vozes: listaParaPainel, blocoAjustes, botaoDigitar, narrar, jarvisFala };
 
 /* ---------- ao abrir ---------- */
 window.addEventListener("jm-chaves", () => atualizarSituacao());
+try { banco.collection("empresas").onSnapshot(() => atualizarSituacao()); ouvirAvisosDaNuvem(banco); } catch (e) {}
 (async () => {
   aoRegistrar(registrarNaNuvem);
   try { const ok = await iniciarSincronia(aplicarDaNuvem); if (!ok && !localStorage.getItem("jmSemLogin")) setTimeout(telaLogin, 1200); }

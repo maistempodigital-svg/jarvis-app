@@ -125,3 +125,23 @@ export async function iniciarAvisos() {
   setTimeout(atualizarSininho, 5000);
 }
 export { mudarConfig };
+
+/* ---------- avisos que chegam da nuvem (robôs: publicado no automático, sugestões, erros, casos críticos) ---------- */
+const VISTOS = "jmAvisosVistos";
+export function ouvirAvisosDaNuvem(db) {
+  let vistos; try { vistos = new Set(JSON.parse(localStorage.getItem(VISTOS) || "[]")); } catch (e) { vistos = new Set(); }
+  let primeira = true;
+  db.collection("avisos").onSnapshot(async (q) => {
+    const novos = (q.docs || []).filter((d) => !vistos.has(d.id)).map((d) => ({ id: d.id, ...d.data() })).filter((a) => a.tipo !== "teste" && a.lido !== true);
+    novos.forEach((a) => vistos.add(a.id));
+    try { localStorage.setItem(VISTOS, JSON.stringify([...vistos].slice(-300))); } catch (e) {}
+    if (primeira) { primeira = false; if (novos.length > 3) return; } // ao abrir o app pela 1ª vez não dispara uma enxurrada
+    for (const a of novos.slice(-5)) {
+      if (a.tipo === "critico") { alertaCritico(a.titulo || "Jarvis", a.texto || ""); continue; }
+      if (!ehAndroid()) { chamar("toast", (a.titulo ? a.titulo + " — " : "") + (a.texto || ""), true); continue; }
+      if (emSilencio()) continue;
+      try { await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 1e9), title: a.titulo || "Jarvis", body: a.texto || "", channelId: "jarvis_lembretes", extra: { acao: a.tipo === "aprovar" || a.tipo === "sugestao" ? "pendencias" : "aviso" } }] }); } catch (e) {}
+    }
+    atualizarSininho();
+  });
+}

@@ -1,9 +1,10 @@
 {
-  "titulo": "O Jarvis conhece a AGK",
+  "titulo": "Time de 10 agentes e aprovação pelo app",
   "itens": [
-    "Nova base 'Sobre a AGK' em Ajustes: serviços, método e público (pequenos, médios e grandes empresários). O Jarvis lê isso em toda conversa.",
-    "Campo 'Ensinar mais': cole um texto ou um link do seu site e ele aprende.",
-    "Chaves na nuvem: com login, cole a chave uma vez e ela vale no celular, no computador e no link.",
-    "Apagar chave ou informação agora pede confirmação dupla."
+    "Novo time na esfera: Vega, Atlas, Íris, Luna, Orion, Eco, Cometa, Argos e Zênite, com o Jarvis no centro.",
+    "Aprovar respostas do Google pelo app: o Atlas escreve, o Argos confere e você aprova. O robô publica em até 20 minutos.",
+    "Modo automático por empresa (Ajustes): só com ele ligado o Atlas publica sozinho, e você recebe aviso de tudo que sair.",
+    "Avisos novos no celular: casos críticos, respostas para aprovar e o que saiu no automático.",
+    "Mais segurança: busca do Google pelo servidor (a chave não fica no aparelho), cadastro de contas novas fechado, limite de tentativas no login, proteções extras e correção de uma biblioteca com falha."
   ]
 }

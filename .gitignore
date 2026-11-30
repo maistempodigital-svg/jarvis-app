@@ -6,3 +6,5 @@ saida-pc/
 registros/
 *.log
 .env*
+*.png
+!recursos/**/*.png

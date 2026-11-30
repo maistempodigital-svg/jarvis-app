@@ -112,6 +112,7 @@ function traduzir(e) {
     : /User already registered/i.test(m) ? "Esse e-mail já tem conta. Toque em Entrar."
     : /Password should be at least/i.test(m) ? "A senha precisa ter pelo menos 8 caracteres."
     : /rate limit|too many/i.test(m) ? "Muitas tentativas. Espere alguns minutos."
+    : /signups? not allowed|signup.*disabled/i.test(m) ? "O cadastro de contas novas está fechado por segurança. Use o e-mail da conta que já existe."
     : m;
   const x = new Error(t); x.original = m; return x;
 }

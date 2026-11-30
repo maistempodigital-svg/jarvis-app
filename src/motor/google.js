@@ -4,6 +4,7 @@ import { CapacitorHttp } from "@capacitor/core";
 import { lerChave } from "./cofre.js";
 import { ehAndroid } from "./plataforma.js";
 import { registrar } from "./registro.js";
+import { sb, logado } from "./sincronia.js";
 
 const URL_BUSCA = "https://places.googleapis.com/v1/places:searchText";
 const CAMPOS = [
@@ -24,8 +25,23 @@ async function postar(url, corpo, cabecalhos) {
 
 function erro(code, msg) { const e = new Error(msg); e.code = code; return e; }
 
-/** Procura empresas no Google Maps pelo nome (e cidade, se tiver). */
+/** Procura empresas no Google Maps pelo nome (e cidade, se tiver).
+ *  Com login: a busca passa pelo servidor (função "places" no Supabase) e a chave do Google NUNCA fica no aparelho.
+ *  Sem login: usa a chave colada no aparelho (modo antigo). */
 export async function buscarEmpresas(texto, max = 5) {
+  if (logado()) {
+    let r;
+    try { r = await sb.functions.invoke("places", { body: { texto: String(texto), max } }); } catch (e) { throw erro("sem_internet", "Sem internet para falar com o Google"); }
+    if (r.error) {
+      let m = r.error.message || "falhou";
+      try { const c = r.error.context && (await r.error.context.json()); if (c && (c.erro || (c.error && c.error.message))) m = c.erro || c.error.message; } catch (x) {}
+      registrar("google", "Places (servidor): " + m, null);
+      if (/falta a chave/i.test(m)) throw erro("sem_chave_google", "Falta colocar a chave do Google Maps no servidor (Supabase → Edge Functions → Secrets → GOOGLE_MAPS_KEY).");
+      if (/billing/i.test(m)) throw erro("google_cobranca", "O Google pede uma conta de faturamento ativa no projeto.");
+      throw erro("google", m);
+    }
+    return ((r.data && r.data.places) || []).map(resumir);
+  }
   const chave = await lerChave("google_maps");
   if (!chave) throw erro("sem_chave_google", "Falta colar a chave do Google Maps em Ajustes → Conexões do Google");
   let r;
@@ -87,6 +103,8 @@ async function pegar(url) {
   const r = await fetch(url + "?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error("erro " + r.status); return r.json();
 }
 export async function clientesGoogle() {
+  // 1º: cópia no banco do Jarvis (feita pelo robô, só a sua conta lê)
+  if (logado()) { try { const { data } = await sb.from("docs").select("dados").eq("caminho", "google/estado").maybeSingle(); if (data && data.dados && data.dados.clientes) return data.dados; } catch (e) {} }
   try { const d = await pegar(CENTRAL); try { localStorage.setItem("jmGoogleCentral", JSON.stringify(d)); } catch (e) {} return d; }
   catch (e) {
     registrar("google", "não li os dados do robô: " + e.message, e);
