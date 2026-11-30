@@ -38,7 +38,7 @@ ipcMain.handle("cofre:salvar", (_e, nome, valor) => {
 
 /* ---------- atualização das telas ---------- */
 ipcMain.handle("telas:atualizar", async (_e, urlZip, versao) => {
-  if (!/^https:\/\//.test(String(urlZip))) throw new Error("link de atualização inválido");
+  if (!/^https:\/\/github\.com\/maistempodigital-svg\/jarvis-app\/releases\/download\//.test(String(urlZip))) throw new Error("link de atualização não permitido");
   const r = await net.fetch(urlZip); if (!r.ok) throw new Error("não consegui baixar a atualização (" + r.status + ")");
   const AdmZip = require("adm-zip");
   const zip = new AdmZip(Buffer.from(await r.arrayBuffer()));
@@ -88,6 +88,12 @@ ipcMain.handle("ouvido:transcrever", async (_e, audio) => {
   const m = await prepararOuvido();
   const r = await m(amostras, { language: "portuguese", task: "transcribe", chunk_length_s: 30, stride_length_s: 5 });
   return { texto: String((r && r.text) || "").trim() };
+});
+
+ipcMain.handle("atualizacao:manifesto", async (_e, url) => {
+  if (!/^https:\/\/github\.com\/maistempodigital-svg\/jarvis-app\//.test(String(url))) throw new Error("endereço de atualização não permitido");
+  const r = await net.fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error("manifesto " + r.status);
+  return r.json();
 });
 
 /* ---------- janela e bandeja ---------- */
