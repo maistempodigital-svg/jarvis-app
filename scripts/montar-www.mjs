@@ -31,7 +31,7 @@ const nm = (p) => path.join(raiz, "node_modules", p);
 for (const f of ["ort-wasm-simd.wasm", "ort-wasm.wasm"]) fs.copyFileSync(nm("onnxruntime-web/dist/" + f), path.join(www, "ort", f));
 for (const f of ["piper_phonemize.wasm", "piper_phonemize.data"]) fs.copyFileSync(nm("@diffusionstudio/piper-wasm/build/" + f), path.join(www, "piper", f));
 
-let html = fs.readFileSync(path.join(raiz, "src/painel.html"), "utf8");
+let html = fs.readFileSync(path.join(raiz, "src/painel.html"), "utf8").replace(/\r\n/g, "\n"); // Windows troca as quebras de linha
 const trocas = [
   ["liga o motor antes do script do painel", '<script>\n"use strict";', '<link rel="stylesheet" href="motor.css">\n<script src="motor.js"></script>\n<script>\n"use strict";'],
   ["voz padrão = Faber (estilo Jarvis)", 'let VOZ = "claude:buttery";', 'let VOZ = window.JARVIS_MOTOR ? "claude:piper:faber" : "claude:buttery";'],
