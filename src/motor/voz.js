@@ -4,7 +4,7 @@
 //  - "pc:*"       vozes do Windows/navegador (o painel já cuida dessas)
 // O "estilo Jarvis" (grave, pausado, leve efeito metálico) é aplicado nas vozes offline.
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
-import { VOZES_PIPER, sintetizar, vozBaixada, baixarVoz } from "./piper.js";
+import { VOZES_PIPER, sintetizar, vozBaixada, baixarVoz, precarregar } from "./piper.js";
 import { config } from "./config.js";
 import { ehAndroid } from "./plataforma.js";
 
@@ -26,20 +26,23 @@ export async function carregarVozesAparelho() {
 export function vozesExtras() { return (config().vozesExtras || []).map((v) => ({ id: "piper:extra:" + v.nome, nome: v.nome, sub: "Voz baixada por link · offline", onnx: v.onnx })); }
 export function todasPiper() { return [...VOZES_PIPER, ...vozesExtras()]; }
 
-/** Lista no formato do painel: [id-sem-prefixo, nome, legenda]. O painel guarda como "claude:" + id. */
-export function listaParaPainel() {
-  const l = todasPiper().map((v) => [v.id, v.nome, v.sub]);
-  vozesAparelho.forEach((v) => {
-    const nome = String(v.name || v.voiceURI || "Voz do Google").replace(/^pt-br-x-/i, "Google ").replace(/-(local|network)$/i, "");
-    l.push(["aparelho:" + (v.voiceURI || v.name), nome, "Voz do Google no celular" + (v.localService === false ? " · precisa de internet" : " · offline")]);
-  });
-  return l;
-}
+/** Lista no formato do painel: [id-sem-prefixo, nome, legenda]. Só a voz do Jarvis (outras: combinar com o Claude). */
+export function listaParaPainel() { return todasPiper().map((v) => [v.id, v.nome, v.sub]); }
 
 /* ---------- efeito "estilo Jarvis" ---------- */
 let ctx = null;
 function audio() { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); return ctx; }
 
+// Estilo Jarvis: voz mais grave sem ficar lenta (gera um pouco mais rápido e toca mais grave),
+// presença de "computador" (eco metálico bem curto) e uma sala discreta (reverberação leve).
+const GRAVE = 0.88;
+let sala = null;
+function impulsoSala(a) {
+  if (sala) return sala;
+  const dur = 0.45, n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(2, n, a.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+  return (sala = buf);
+}
 function tocar(amostras, taxa) {
   return new Promise((pronto) => {
     const a = audio();
@@ -48,20 +51,25 @@ function tocar(amostras, taxa) {
     const fonte = a.createBufferSource(); fonte.buffer = buf;
     let saida = fonte;
     if (config().efeitoJarvis) {
-      fonte.playbackRate.value = 0.96; // um pouco mais grave
-      const seco = a.createGain(); seco.gain.value = 0.85;
-      // "metálico": eco muito curto com realimentação (filtro pente)
-      const atraso = a.createDelay(); atraso.delayTime.value = 0.011;
-      const volta = a.createGain(); volta.gain.value = 0.32;
-      const molhado = a.createGain(); molhado.gain.value = 0.28;
-      const brilho = a.createBiquadFilter(); brilho.type = "highshelf"; brilho.frequency.value = 3200; brilho.gain.value = 3;
-      const corpo = a.createBiquadFilter(); corpo.type = "lowshelf"; corpo.frequency.value = 180; corpo.gain.value = 2;
-      fonte.connect(seco); fonte.connect(atraso); atraso.connect(volta); volta.connect(atraso); atraso.connect(molhado);
-      const soma = a.createGain(); seco.connect(soma); molhado.connect(soma);
-      soma.connect(corpo); corpo.connect(brilho); saida = brilho;
+      fonte.playbackRate.value = GRAVE;
+      const limpa = a.createBiquadFilter(); limpa.type = "highpass"; limpa.frequency.value = 85;
+      const corpo = a.createBiquadFilter(); corpo.type = "lowshelf"; corpo.frequency.value = 220; corpo.gain.value = 3;
+      const presenca = a.createBiquadFilter(); presenca.type = "peaking"; presenca.frequency.value = 2600; presenca.Q.value = 0.9; presenca.gain.value = 3.5;
+      fonte.connect(limpa); limpa.connect(corpo); corpo.connect(presenca);
+      const soma = a.createGain();
+      const seco = a.createGain(); seco.gain.value = 0.9; presenca.connect(seco); seco.connect(soma);
+      const atraso = a.createDelay(); atraso.delayTime.value = 0.0075;
+      const volta = a.createGain(); volta.gain.value = 0.22;
+      const metal = a.createGain(); metal.gain.value = 0.16;
+      presenca.connect(atraso); atraso.connect(volta); volta.connect(atraso); atraso.connect(metal); metal.connect(soma);
+      const rev = a.createConvolver(); rev.buffer = impulsoSala(a);
+      const ambiente = a.createGain(); ambiente.gain.value = 0.14;
+      presenca.connect(rev); rev.connect(ambiente); ambiente.connect(soma);
+      const limite = a.createDynamicsCompressor(); limite.threshold.value = -10; limite.ratio.value = 4;
+      soma.connect(limite); saida = limite;
     }
     saida.connect(a.destination);
-    fonte.onended = () => pronto();
+    fonte.onended = () => setTimeout(pronto, 60);
     atual = fonte;
     fonte.start();
   });
@@ -90,10 +98,11 @@ export async function falar(texto, opcoes = {}) {
     const partes = frases(texto);
     try {
       // gera a próxima frase enquanto a atual toca (começa a falar mais rápido)
-      let proxima = partes.length ? sintetizar(voz, partes[0], config().velocidade) : null;
+      const vel = config().velocidade / (config().efeitoJarvis ? GRAVE : 1); // compensa o "mais grave" para não ficar arrastado
+    let proxima = partes.length ? sintetizar(voz, partes[0], vel) : null;
       for (let i = 0; i < partes.length; i++) {
         const a = await proxima; if (minha !== geracao) return;
-        proxima = i + 1 < partes.length ? sintetizar(voz, partes[i + 1], config().velocidade) : null;
+        proxima = i + 1 < partes.length ? sintetizar(voz, partes[i + 1], vel) : null;
         await tocar(a.amostras, a.taxa); if (minha !== geracao) return;
       }
     } catch (e) {
@@ -125,5 +134,5 @@ export const tts = {
   get state() { return estado; },
 };
 
-export { VOZES_PIPER, vozBaixada, baixarVoz };
+export { VOZES_PIPER, vozBaixada, baixarVoz, precarregar };
 export const instalarVozesGoogle = () => (ehAndroid() ? TextToSpeech.openInstall() : Promise.resolve());

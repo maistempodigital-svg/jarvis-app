@@ -28,7 +28,7 @@ await build({
 fs.copyFileSync(path.join(raiz, "src/motor/motor.css"), path.join(www, "motor.css"));
 
 const nm = (p) => path.join(raiz, "node_modules", p);
-for (const f of ["ort-wasm-simd.wasm", "ort-wasm.wasm"]) fs.copyFileSync(nm("onnxruntime-web/dist/" + f), path.join(www, "ort", f));
+for (const f of ["ort-wasm-simd.wasm"]) /* celulares e PCs atuais têm SIMD: app mais leve */ fs.copyFileSync(nm("onnxruntime-web/dist/" + f), path.join(www, "ort", f));
 for (const f of ["piper_phonemize.wasm", "piper_phonemize.data"]) fs.copyFileSync(nm("@diffusionstudio/piper-wasm/build/" + f), path.join(www, "piper", f));
 
 let html = fs.readFileSync(path.join(raiz, "src/painel.html"), "utf8").replace(/\r\n/g, "\n"); // Windows troca as quebras de linha
@@ -40,7 +40,9 @@ const trocas = [
   ["mostra as vozes do motor em Ajustes", 'VOZES_CLAUDE.map(([v, n]) => item("claude:" + v, n, "Voz natural do Claude"))', 'vozesMotor().map(([v, n, s]) => item("claude:" + v, n, s))'],
   ["só vozes do Brasil no computador", "filter((v) => /^pt/i.test(v.lang))", "filter((v) => /^pt[-_]br/i.test(v.lang))"],
   ["app nativo: sem faixa de instalar na tela inicial", "function mostrarFaixa() { try { return ", "function mostrarFaixa() { try { if (window.JARVIS_MOTOR) return false; return "],
-  ["bloco Motor do Jarvis em Ajustes", "  ${blocoVozes()}", '  ${window.JARVIS_MOTOR ? window.JARVIS_MOTOR.blocoAjustes() : ""}\n  ${blocoVozes()}'],
+  ["app: sem o campo de link do controle remoto (vira automático na etapa 2)", "<div class=\"rot\" style=\"margin-top:14px\">Controle remoto do Chrome</div><div class=\"pq\">Cole aqui o link da conversa \"Jarvis · Controle remoto\" (claude.ai/chat/...).</div><div style=\"display:flex;gap:8px;margin-top:6px\"><input type=\"url\" id=\"controleUrl\" value=\"${esc((S.controle && S.controle.url) || \"\")}\" placeholder=\"https://claude.ai/chat/...\" style=\"flex:1;height:40px;border-radius:10px;border:1px solid var(--borda);background:var(--card);color:var(--txt);padding:0 8px\"><button class=\"btn\" id=\"controleSalvar\" style=\"height:40px\">Salvar</button></div>", ""],
+  ["app: sem as vozes do aparelho na lista (só a voz do Jarvis)", "${VOZES_PC.map(", "${(window.JARVIS_MOTOR ? [] : VOZES_PC).map("],
+  ["bloco Motor do Jarvis em Ajustes", "  ${blocoVozes()}", '  ${window.JARVIS_MOTOR ? window.JARVIS_MOTOR.blocoAjustes() : blocoVozes()}'],
 ];
 for (const [nome, de, para] of trocas) {
   const n = html.split(de).length - 1;

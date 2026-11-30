@@ -5,10 +5,7 @@ import { createPiperPhonemize } from "../vendor/piper_phonemize.mjs";
 
 const HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR";
 export const VOZES_PIPER = [
-  { id: "piper:faber", nome: "Faber", sub: "Masculina · offline · estilo Jarvis", onnx: `${HF}/faber/medium/pt_BR-faber-medium.onnx` },
-  { id: "piper:cadu", nome: "Cadu", sub: "Masculina · offline", onnx: `${HF}/cadu/medium/pt_BR-cadu-medium.onnx` },
-  { id: "piper:jeff", nome: "Jeff", sub: "Masculina · offline", onnx: `${HF}/jeff/medium/pt_BR-jeff-medium.onnx` },
-  { id: "piper:edresson", nome: "Edresson", sub: "Masculina · offline · leve", onnx: `${HF}/edresson/low/pt_BR-edresson-low.onnx` },
+  { id: "piper:faber", nome: "Jarvis (Faber)", sub: "Masculina · offline · estilo Jarvis", onnx: `${HF}/faber/medium/pt_BR-faber-medium.onnx` },
 ];
 
 const CACHE = "jarvis-vozes-v1";
@@ -38,19 +35,30 @@ export async function vozBaixada(voz) { return !!(await doCache(voz.onnx)) && !!
 export async function baixarVoz(voz, progresso) { await pegar(voz.onnx + ".json"); await pegar(voz.onnx, progresso); }
 export async function apagarVoz(voz) { try { const c = await caches.open(CACHE); await c.delete(voz.onnx); await c.delete(voz.onnx + ".json"); } catch (e) {} sessoes.delete(voz.onnx); }
 
-let fonemizador = null;
-async function fonemas(texto, vozEspeak) {
-  if (!fonemizador) fonemizador = createPiperPhonemize;
-  return new Promise(async (ok, falha) => {
-    try {
-      const m = await fonemizador({
-        print: (l) => { try { ok(JSON.parse(l).phoneme_ids); } catch (e) { falha(e); } },
-        printErr: (l) => { if (!/^\s*$/.test(l)) console.warn("piper:", l); },
-        locateFile: (f) => base() + "piper/" + f.split("/").pop(),
-      });
-      m.callMain(["-l", vozEspeak, "--input", JSON.stringify([{ text: texto }]), "--espeak_data", "/espeak-ng-data"]);
-    } catch (e) { falha(e); }
+// O "tradutor de texto para sons" é carregado UMA vez e reaproveitado em todas as frases (antes recarregava a cada frase).
+let modulo = null, fila = Promise.resolve(), resposta = null;
+async function fonemizador() {
+  if (!modulo) modulo = createPiperPhonemize({
+    noExitRuntime: true,
+    print: (l) => { try { const ids = JSON.parse(l).phoneme_ids; const r = resposta; resposta = null; r && r.ok(ids); } catch (e) { const r = resposta; resposta = null; r && r.falha(e); } },
+    printErr: (l) => { if (!/^\s*$/.test(l)) console.warn("piper:", l); },
+    locateFile: (f) => base() + "piper/" + f.split("/").pop(),
   });
+  return modulo;
+}
+function fonemas(texto, vozEspeak) {
+  // uma frase por vez (o tradutor responde pela mesma saída)
+  const tarefa = fila.then(async () => {
+    const m = await fonemizador();
+    return new Promise((ok, falha) => {
+      resposta = { ok, falha };
+      try { m.callMain(["-l", vozEspeak, "--input", JSON.stringify([{ text: texto }]), "--espeak_data", "/espeak-ng-data"]); }
+      catch (e) { resposta = null; falha(e); }
+      setTimeout(() => { if (resposta && resposta.ok === ok) { resposta = null; falha(new Error("tradutor de voz não respondeu")); } }, 8000);
+    });
+  });
+  fila = tarefa.catch(() => {});
+  return tarefa;
 }
 
 const sessoes = new Map();
@@ -62,6 +70,9 @@ async function sessao(voz, progresso) {
   sessoes.set(voz.onnx, s);
   return s;
 }
+
+/** Deixa a voz carregada na memória (a primeira fala sai rápida). */
+export async function precarregar(voz) { if (!(await vozBaixada(voz))) return false; await fonemizador(); await sessao(voz); return true; }
 
 /** Transforma texto em áudio (Float32 + taxa). velocidade < 1 = mais pausado. */
 export async function sintetizar(voz, texto, velocidade = 1, progresso) {
