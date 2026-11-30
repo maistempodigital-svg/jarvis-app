@@ -5,8 +5,20 @@ const NOMES = { Meta: "Meta (anúncios, Instagram e Facebook)", WhatsApp: "Whats
 
 function erro(code, message) { const e = new Error(message); e.code = code; return e; }
 
+import { sb, logado } from "./sincronia.js";
+
 export const mcp = {
-  async callTool(servidor, ferramenta) {
+  async callTool(servidor, ferramenta, args) {
+    // Meta (anúncios, Instagram, Facebook): pela função "meta" no Supabase, com o login do Jarvis
+    if (servidor === "Meta") {
+      if (!logado()) throw erro("capability_disabled", "entre na sua conta do Jarvis para ver a Meta");
+      let r;
+      try { r = await sb.functions.invoke("meta", { body: { tool: ferramenta, args: args || {} } }); } catch (e) { throw erro("server_unavailable", "sem internet para falar com a Meta"); }
+      if (r.error) { let m = r.error.message || "erro"; try { const c = await r.error.context.json(); m = c.message || c.erro || m; } catch (x) {} throw erro("server_unavailable", m); }
+      const d = r.data || {};
+      if (d.code) throw erro(d.code, d.message || "a Meta recusou");
+      return { payload: d.payload };
+    }
     const nome = NOMES[servidor] || servidor || "essa conexão";
     throw erro("etapa_2", `a ligação com ${nome} entra na etapa 2 do app (${ferramenta || "pedido"} ainda não disponível aqui)`);
   },
