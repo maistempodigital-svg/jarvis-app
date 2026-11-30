@@ -1,0 +1,105 @@
+# Monta o Jarvis a cada mudança: APK do celular (Android) e programa do computador (Windows).
+# No fim publica uma "versão" (Releases) com os dois arquivos para baixar.
+# Se der erro, o registro do erro vai para o ramo "registros" (o Claude lê e corrige).
+name: Montar Jarvis
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: montar, cancel-in-progress: true }
+env:
+  VERSAO: 0.1.${{ github.run_number }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: android-actions/setup-android@v3
+      - name: Montar as telas
+        run: |
+          mkdir -p registros
+          set -o pipefail
+          { ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && npm run build; } 2>&1 | tee registros/android-telas.log
+      - name: Criar o projeto Android
+        run: |
+          set -o pipefail
+          {
+            npx cap add android
+            M=android/app/src/main/AndroidManifest.xml
+            # microfone + acesso ao reconhecimento de voz e às vozes do Google (Android 11+)
+            sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <queries>\n        <intent><action android:name="android.speech.RecognitionService" /></intent>\n        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>\n    </queries>#' $M
+            grep -q RECORD_AUDIO $M || { echo "::error::não consegui pôr a permissão do microfone"; exit 1; }
+            # número da versão
+            G=android/app/build.gradle
+            sed -i -E "s/versionCode [0-9]+/versionCode ${{ github.run_number }}/; s/versionName \"[^\"]+\"/versionName \"$VERSAO\"/" $G
+            npx --yes @capacitor/assets@3 generate --android --assetPath recursos --iconBackgroundColor '#0B1520' --iconBackgroundColorDark '#0B1520' || echo "ícone padrão (não consegui gerar o ícone)"
+            npx cap sync android
+          } 2>&1 | tee registros/android-projeto.log
+      - name: Montar o APK
+        run: |
+          set -o pipefail
+          cd android && chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../registros/android-gradle.log
+          mkdir -p ../saida && cp app/build/outputs/apk/debug/app-debug.apk "../saida/Jarvis-AGK-$VERSAO.apk"
+      - name: Pacote de atualização automática (telas)
+        run: cd www && zip -qr "../saida/telas-$VERSAO.zip" . && cd .. && echo "{\"versao\":\"$VERSAO\"}" > saida/manifesto.json
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: saida/, retention-days: 7 }
+      - name: Guardar o registro do erro
+        if: failure()
+        run: |
+          git config user.name "Jarvis (montagem)"; git config user.email "jarvis@agkvendas.com"
+          git fetch origin registros:registros 2>/dev/null || true
+          cp -r registros /tmp/reg; git checkout -B registros; git rm -rq --cached . >/dev/null 2>&1 || true
+          rm -rf ./*; mkdir -p android; cp /tmp/reg/* android/ 2>/dev/null; tail -c 60000 android/android-gradle.log > android/ultimo-erro.txt 2>/dev/null || true
+          git add android && git commit -qm "Erro na montagem Android ${{ github.run_number }}" && git push -f origin registros
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - name: Montar o programa do Windows
+        run: |
+          mkdir -p registros
+          set -o pipefail
+          { npm ci && npm run build && npx electron-builder --win portable --publish never -c.extraMetadata.version=$VERSAO; } 2>&1 | tee registros/windows.log
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: saida-pc/*.exe, retention-days: 7 }
+      - name: Guardar o registro do erro
+        if: failure()
+        run: |
+          git config user.name "Jarvis (montagem)"; git config user.email "jarvis@agkvendas.com"
+          cp -r registros /tmp/reg; git checkout -B registros-windows; git rm -rq --cached . >/dev/null 2>&1 || true
+          mkdir -p windows; cp /tmp/reg/* windows/; tail -c 60000 windows/windows.log > windows/ultimo-erro.txt
+          git add windows && git commit -qm "Erro na montagem Windows ${{ github.run_number }}" && git push -f origin registros-windows
+
+  publicar:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: tudo }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSAO }}
+          name: Jarvis AGK ${{ env.VERSAO }}
+          body: |
+            📱 Celular: baixe o arquivo .apk e abra no Android para instalar.
+            💻 Computador: baixe o arquivo .exe e abra (não precisa instalar).
+          files: |
+            tudo/android/*.apk
+            tudo/android/telas-*.zip
+            tudo/android/manifesto.json
+            tudo/windows/*.exe
