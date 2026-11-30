@@ -56,7 +56,8 @@ jobs:
             # chave fixa: o app sempre atualiza por cima, sem conflito
             SENHA=$(printf '%s' "$KEYSTORE_PASSWORD" | sed 's/^Valor://; s/[[:space:]]//g')
             printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > /tmp/chave.jks
-            keytool -list -keystore /tmp/chave.jks -storepass "$SENHA" >/dev/null || { echo "::error::A chave (KEYSTORE_BASE64/KEYSTORE_PASSWORD) não abriu. Confira os segredos no GitHub."; exit 1; }
+            echo "Conferência (sem mostrar segredos): senha com ${#SENHA} caracteres (esperado 24); chave com $(stat -c %s /tmp/chave.jks) bytes (esperado 2696)."
+            keytool -list -keystore /tmp/chave.jks -storepass "$SENHA" >/dev/null || { echo "::error::A chave não abriu. Senha: ${#SENHA} caracteres (esperado 24). Chave: $(stat -c %s /tmp/chave.jks) bytes (esperado 2696)."; exit 1; }
             ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee ../registros/android-gradle.log
             BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
             IN=$(ls app/build/outputs/apk/release/*.apk | head -1)
