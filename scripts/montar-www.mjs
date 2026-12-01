@@ -47,7 +47,6 @@ const trocas = [
   ["mostra as vozes do motor em Ajustes", 'VOZES_CLAUDE.map(([v, n]) => item("claude:" + v, n, "Voz natural do Claude"))', 'vozesMotor().map(([v, n, s]) => item("claude:" + v, n, s))'],
   ["só vozes do Brasil no computador", "filter((v) => /^pt/i.test(v.lang))", "filter((v) => /^pt[-_]br/i.test(v.lang))"],
   ["app nativo: sem faixa de instalar na tela inicial", "function mostrarFaixa() { try { return ", "function mostrarFaixa() { try { if (window.JARVIS_MOTOR) return false; return "],
-  ["app: sem o campo de link do controle remoto (vira automático na etapa 2)", "<div class=\"rot\" style=\"margin-top:14px\">Controle remoto do Chrome</div><div class=\"pq\">Cole aqui o link da conversa \"Jarvis · Controle remoto\" (claude.ai/chat/...).</div><div style=\"display:flex;gap:8px;margin-top:6px\"><input type=\"url\" id=\"controleUrl\" value=\"${esc((S.controle && S.controle.url) || \"\")}\" placeholder=\"https://claude.ai/chat/...\" style=\"flex:1;height:40px;border-radius:10px;border:1px solid var(--borda);background:var(--card);color:var(--txt);padding:0 8px\"><button class=\"btn\" id=\"controleSalvar\" style=\"height:40px\">Salvar</button></div>", ""],
   ["app: sem as vozes do aparelho na lista (só a voz do Jarvis)", "${VOZES_PC.map(", "${(window.JARVIS_MOTOR ? [] : VOZES_PC).map("],
   ["app mais leve: esfera grande a 30 quadros/s", "const passo = (ms) => { if (!document.body.contains(cv)) return; desenhar(ctx, W, H, ms / 1000, nivel(ms / 1000), false); rafOrb = requestAnimationFrame(passo); };",
     "let ultQ = 0; const passo = (ms) => { if (!document.body.contains(cv)) return; if (window.JARVIS_MOTOR && ms - ultQ < 33) { rafOrb = requestAnimationFrame(passo); return; } ultQ = ms; desenhar(ctx, W, H, ms / 1000, nivel(ms / 1000), false); rafOrb = requestAnimationFrame(passo); };"],
@@ -84,7 +83,6 @@ const zerar = [
   ["conta de anúncios base", /const CONTA_ADS_BASE = "\d+";/, 'const CONTA_ADS_BASE = "";'],
   ["WhatsApp do dono", /const MEU_ZAP = "\d+";/, 'const MEU_ZAP = "";'],
   ["centrais dos clientes", /var CENTRAIS = \{[^}]*\};/, "var CENTRAIS = {};"],
-  ["tarefa agendada antiga", /const TAREFA_AGORA = "trig_\w+";/, 'const TAREFA_AGORA = "";'],
   ["avatares dos clientes", /var AVATAR_CLI = \{[^}]*\};/, "var AVATAR_CLI = {};"],
 ];
 for (const [nome, re, para] of zerar) {

@@ -234,7 +234,6 @@ async function ligarDB() {
     db.doc("config/relatorios").onSnapshot((d) => { S.cfgRel = d && d.exists ? d.data() : {}; render(); });
     db.doc("config/anuncios").onSnapshot((d) => { S.cfgAds = d && d.exists ? d.data() : {}; render(); });
     db.doc("config/servicos").onSnapshot((d) => { S.servicos = d && d.exists ? d.data() : {}; render(); });
-    db.doc("chrome/fila").onSnapshot((d) => { S.chromeFila = d && d.exists ? d.data() : null; render(); });
     db.doc("config/controle").onSnapshot((d) => { S.controle = d && d.exists ? d.data() : {}; render(); });
     db.doc("chrome/agora").onSnapshot((d) => { const novo = d && d.exists ? d.data() : null, velho = S.chromeAgora; S.chromeAgora = novo;
       if (chromeInic && novo && (!velho || velho.passo !== novo.passo || velho.status !== novo.status) && novo.passo && !["feito", "erro", "cancelado"].includes(novo.status) || (chromeInic && novo && velho && velho.status !== novo.status && ["feito", "erro"].includes(novo.status))) { try { falar((novo.quem || "Vega") + ": " + novo.passo); } catch (e) {} }
@@ -460,7 +459,7 @@ function telaAjustes() {
   const cs = S.estado?.clientes || [];
   const linha = (nome, sub, estado, cor) => `<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px 14px"><span style="width:10px;height:10px;border-radius:50%;background:${cor}"></span><div style="flex:1"><b style="font-size:14px">${nome}</b><div class="pq">${sub}</div></div><span class="pq">${estado}</span></div>`;
   return `<header class="topo"><div><h1>Ajustes</h1><div class="sub">Equipe, conexões e aparência</div></div></header>
-  ${memAjustes()}<div class="sec"><button class="btn pri" id="instalar3" style="width:100%;margin-bottom:10px">Instalar o Jarvis na tela inicial</button><button class="btn" id="temaA" style="width:100%">Aparência: trocar para ${S.config.tema === "escuro" ? "modo claro" : "modo escuro"}</button><div class="rot" style="margin-top:14px">Controle remoto do Chrome</div><div class="pq">Cole aqui o link da conversa "Jarvis · Controle remoto" (claude.ai/chat/...).</div><div style="display:flex;gap:8px;margin-top:6px"><input type="url" id="controleUrl" value="${esc((S.controle && S.controle.url) || "")}" placeholder="https://claude.ai/chat/..." style="flex:1;height:40px;border-radius:10px;border:1px solid var(--borda);background:var(--card);color:var(--txt);padding:0 8px"><button class="btn" id="controleSalvar" style="height:40px">Salvar</button></div><button class="btn" id="silencioA" style="width:100%;margin-top:10px">${S.silencio ? "Avisos falados: desligados (tocar para ligar)" : "Avisos falados: ligados (tocar para desligar)"}</button></div>
+  ${memAjustes()}<div class="sec"><button class="btn pri" id="instalar3" style="width:100%;margin-bottom:10px">Instalar o Jarvis na tela inicial</button><button class="btn" id="temaA" style="width:100%">Aparência: trocar para ${S.config.tema === "escuro" ? "modo claro" : "modo escuro"}</button><button class="btn" id="silencioA" style="width:100%;margin-top:10px">${S.silencio ? "Avisos falados: desligados (tocar para ligar)" : "Avisos falados: ligados (tocar para desligar)"}</button></div>
   ${blocoVozes()}
   <div class="rot">Regra dos anúncios</div><div class="sec card" style="margin-top:0;font-size:13px"><b>Todo anúncio novo é R$ 10 por dia.</b> O Jarvis monta sempre nesse valor e o painel não ativa anúncio com outro valor.</div>
   <div class="rot">Regras de segurança (filtro automático)</div><div class="sec card" style="margin-top:0;font-size:13px;line-height:1.55">
@@ -741,7 +740,7 @@ async function perguntar(texto, porVoz) {
 - ÍRIS: vídeos e imagens. CADA CLIENTE TEM UMA CENTRAL EXCLUSIVA (uma conversa só dele, com a pasta de vídeos dele): todo pedido de vídeo, arte, post ou trabalho de um cliente vai com fazer_agora passando cliente + texto completo. Diga que a central do cliente já está fazendo e que o vídeo aparece em Vídeos, na pasta dele.
 - VEGA: Google Ads (criar e mexer em campanhas do Google) e pesquisas na internet (concorrentes, sites): sempre no Chrome, com fazer_agora "VEGA: " + o pedido.
 - ECO: WhatsApp pelo conector direto. REGRA DO ADRIANO: TODA mensagem (para cliente, progresso, resultado, aviso) vai para o WhatsApp DO PRÓPRIO ADRIANO com "Para: <cliente ou empresa>" em cima; ele mesmo encaminha. Nunca diga que mandou para o cliente. Use mandar_whatsapp (cliente ou nome) e campanhas_meta acao mandar_resultados. Para ler o que um cliente mandou use ler_whatsapp; para guardar número ou grupo de um cliente use salvar_whatsapp_cliente.
-Pedidos que começam com "VEGA:", "ECO:" ou "<AGENTE> (Chrome):" entram na FILA DO CONTROLE REMOTO: diga em uma frase que anotou na fila e que ele abre a conversa oficial "Controle remoto do Jarvis" (botão no quadro) e diz "faz a fila"; dali o Chrome dele é controlado e o quadro mostra os passos e a foto da tela. Escreva o pedido completo e claro (qual site, qual cliente, o que fazer) e diga em uma frase para quem passou. Campanhas são criadas pausadas e só ativam com a aprovação dele. Quando fizer sentido, conte de forma natural quem da equipe vai cuidar ou cuidou (ex.: "passei para a Luna", "a Íris já está editando"). Trate o Adriano como "senhor Adriano", com um toque leve de bom humor. Português do Brasil, curto, direto e simpático (no máximo 4 frases, sem listas nem símbolos porque tudo que você responde é falado em voz alta). Hoje você cuida do Google Meu Negócio dos clientes: avaliações, posts, perfil completo, saúde do perfil (0 a 100), ranking no mapa e concorrentes. Também vê os anúncios da Meta de todos os clientes (use resumo_anuncios para gasto, resultados e alertas; valores em reais). Para pausar uma campanha, mande o Adriano para a tela Anúncios (abrir_tela anuncios), onde ele confirma. Também cuida do Instagram/Facebook de todas as contas (redes_sociais). Para criar posts, Reels, carrosséis ou stories, use fazer_pedido com chave "meta:<page_id>": o Claude cria e edita os vídeos com narração e traz para aprovar; o robô publica no horário aprovado. Google Ads ainda vai ser ligado. Use as ferramentas para consultar dados reais; nunca invente números. Nada é publicado sem aprovação do Adriano: só use aprovar_resposta quando ele pedir claramente. Quando ele pedir para fazer algo (criar post, reescrever descrição, medir ranking, analisar concorrente, relatório, ligar empresa), use fazer_pedido e diga que fica pronto na próxima rodada e volta para ele aprovar antes de publicar. Para WhatsApp use ler_whatsapp (ler) e mandar_whatsapp (preparar envio para ele aprovar). Depois de subir campanha ou publicar para um cliente, pergunte se ele quer que o Eco deixe a mensagem de aviso pronta no WhatsApp do cliente. Se ele disser que quer AGORA/já/na hora, use fazer_agora com o pedido (não use fazer_pedido junto) e diga que mandou para a tarefa na nuvem e que ele recebe o aviso no celular quando terminar. REGRA DE OURO: nunca diga que abriu, fez, publicou ou enviou algo se a ferramenta não confirmou; conte o que realmente aconteceu (o que deu certo, o que falhou e o que ele precisa tocar ou fazer), em frases simples, porque ele ouve tudo em voz alta.`;
+Tudo é feito aqui mesmo, pelas ligações diretas (API) do app: não existe fila nem controle remoto. Se algo ainda não tiver ligação no app (por exemplo Google Ads ou WhatsApp oficial), diga com sinceridade que essa parte ainda está sendo ligada. Campanhas são criadas pausadas e só ativam com a aprovação dele. Quando fizer sentido, conte de forma natural quem da equipe vai cuidar ou cuidou (ex.: "passei para a Luna", "a Íris já está editando"). Trate o Adriano como "senhor Adriano", com um toque leve de bom humor. Português do Brasil, curto, direto e simpático (no máximo 4 frases, sem listas nem símbolos porque tudo que você responde é falado em voz alta). Hoje você cuida do Google Meu Negócio dos clientes: avaliações, posts, perfil completo, saúde do perfil (0 a 100), ranking no mapa e concorrentes. Também vê os anúncios da Meta de todos os clientes (use resumo_anuncios para gasto, resultados e alertas; valores em reais). Para pausar uma campanha, mande o Adriano para a tela Anúncios (abrir_tela anuncios), onde ele confirma. Também cuida do Instagram/Facebook de todas as contas (redes_sociais). Para criar posts, Reels, carrosséis ou stories, use fazer_pedido com chave "meta:<page_id>": o Claude cria e edita os vídeos com narração e traz para aprovar; o robô publica no horário aprovado. Google Ads ainda vai ser ligado. Use as ferramentas para consultar dados reais; nunca invente números. Nada é publicado sem aprovação do Adriano: só use aprovar_resposta quando ele pedir claramente. Quando ele pedir para fazer algo (criar post, reescrever descrição, medir ranking, analisar concorrente, relatório, ligar empresa), use fazer_pedido e diga que fica pronto na próxima rodada e volta para ele aprovar antes de publicar. Para WhatsApp use ler_whatsapp (ler) e mandar_whatsapp (preparar envio para ele aprovar). Depois de subir campanha ou publicar para um cliente, pergunte se ele quer que o Eco deixe a mensagem de aviso pronta no WhatsApp do cliente. Se ele disser que quer AGORA/já/na hora, use fazer_agora com o pedido (não use fazer_pedido junto) e diga que mandou para a tarefa na nuvem e que ele recebe o aviso no celular quando terminar. REGRA DE OURO: nunca diga que abriu, fez, publicou ou enviou algo se a ferramenta não confirmou; conte o que realmente aconteceu (o que deu certo, o que falhou e o que ele precisa tocar ou fazer), em frases simples, porque ele ouve tudo em voz alta.`;
     S.ferrTurno = [];
     try {
       const hist = S.conversa.slice(Math.max(S.conversaIni || 0, S.conversa.length - 6)).map((m) => ({ role: m.de === "eu" ? "user" : "assistant", content: m.texto }));
@@ -1193,7 +1192,7 @@ render();
 ligarDB();
 
 /* ============ instalar na tela inicial ============ */
-const LINK_PAINEL = "https://claude.ai/artifact/5txquSRdR9RQTCjMLQJa5u";
+const LINK_PAINEL = "https://github.com/maistempodigital-svg/jarvis-app/releases/latest";
 let PEDIDO_INST = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); PEDIDO_INST = e; });
 function instalado() { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (e) { return false; } }
@@ -1356,7 +1355,7 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-/* ============ REDES (Instagram e Facebook, robô próprio no GitHub) ============ */
+/* ============ REDES (Instagram e Facebook, robô na nuvem Supabase) ============ */
 const ST_REDE = { pendente: ["c-warn", "Para aprovar"], aprovada: ["c-ok", "Aprovado · vai para a fila"], na_fila: ["c-ok", "Na fila"], publicada: ["c-ok", "Publicado"], erro: ["c-crit", "Erro"], recusada: ["c-cinza", "Recusado"] };
 const TIPO_REDE = { imagem: "Foto", carrossel: "Carrossel", reels: "Reels", story: "Stories", texto: "Texto" };
 function midiaHTML(u, alto) { return /\.(mp4|mov)(\?|$)/i.test(u) ? `<video src="${esc(u)}" controls playsinline preload="metadata" style="width:100%;max-height:${alto}px;border-radius:12px;background:#000"></video>` : `<img src="${esc(u)}" alt="" style="width:100%;max-height:${alto}px;object-fit:cover;border-radius:12px">`; }
@@ -1722,45 +1721,19 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("change", (e) => { const t = e.target; if (t.dataset && t.dataset.svcToggle) mudarServico(t.dataset.cliId, t.dataset.svcToggle, t.checked); });
 
-/* ============ FAZER AGORA (acorda a tarefa do Jarvis na hora) ============ */
-const TAREFA_AGORA = "trig_01QXcUmQN7ajwDo77jByTzin";
-const SERVIDORES_TAREFA = ["Claude Code Remote", "Claude_Code_Remote"];
+/* ============ FAZER AGORA (tudo pelo app: grava o pedido urgente e os robôs da nuvem fazem na hora) ============ */
 let ultimoAgora = 0;
 async function fazerAgora(texto, op) {
   op = op || {};
-  const pedido = String(texto || "").trim();
-  if (Date.now() - ultimoAgora < 60000) { toast("Já mandei fazer agora há menos de 1 minuto. Aguarde o aviso no celular e no WhatsApp."); return { ok: false, motivo: "espera" }; }
-  /* vai para o Chrome do computador só quando o Jarvis manda para um agente "no Chrome": VEGA:, ECO: ou "<AGENTE> (Chrome):" */
-  const mNav = pedido.match(/^\s*(vega|eco|atlas|luna|orion|íris|iris)\s*(\(chrome\))?\s*:/i);
-  const precisaNav = !!mNav && (/^(vega|eco)$/i.test(mNav[1]) || !!mNav[2]);
+  const pedido = String(texto || "").trim().replace(/^\s*[^:]{1,25}\(chrome\)\s*:\s*/i, "");
+  if (Date.now() - ultimoAgora < 60000) { toast("Já pedi isso há menos de 1 minuto. Aguarde o aviso."); return { ok: false, motivo: "espera" }; }
   let pid = op.pid || null;
-  if (!precisaNav) {
-    if (pid) { try { await S.db.doc("pedidos/" + pid).update({ urgente: true }); } catch (e) {} }
-    else if (pedido) pid = await fazerPedido(S.cli && cliPorId(S.cli) ? (cliPorId(S.cli).google || "todos") : "todos", pedido, { urgente: true });
-  }
+  if (pid) { try { await S.db.doc("pedidos/" + pid).update({ urgente: true }); } catch (e) {} }
+  else if (pedido) pid = await fazerPedido(S.cli && cliPorId(S.cli) ? (cliPorId(S.cli).google || "todos") : "todos", pedido, { urgente: true });
   registrarAtividade(S.cli || "geral", "geral", "Fazer agora: " + (pedido || "pendências aprovadas").slice(0, 100), pedido, "botão Fazer agora");
-  if (precisaNav) {
-    /* controle remoto: o pedido entra na fila e a conversa fixa "Jarvis · Controle remoto" (ou a extensão do Claude no Chrome) faz no Chrome */
-    const quem = mNav[1].charAt(0).toUpperCase() + mNav[1].slice(1).toLowerCase();
-    const limpo = pedido.replace(/^\s*[^:]{1,25}:\s*/, "");
-    if (!S.db) { toast("Sem conexão com os dados agora."); return { ok: false, motivo: "sem dados" }; }
-    try {
-      const fila = ((S.chromeFila && S.chromeFila.itens) || []).filter((x) => !["feito", "cancelado", "erro"].includes(x.status));
-      fila.push({ id: "c" + Date.now().toString(36), quem, pedido: limpo, status: "na_fila", criado: new Date().toISOString() });
-      await S.db.doc("chrome/fila").set({ itens: fila.slice(-20), atualizado: new Date().toISOString() });
-      if (!S.chromeAgora || ["feito", "erro", "cancelado", "na_fila"].includes(S.chromeAgora.status)) await S.db.doc("chrome/agora").set({ pedido: limpo, quem, status: "na_fila", passo: "na fila: abra o controle remoto e diga \"faz a fila\"", passos: [], cancelar: false, atualizado: new Date().toISOString() });
-    } catch (e) { toast("Não consegui pôr na fila."); return { ok: false, motivo: "erro ao gravar" }; }
-    ultimoAgora = 0;
-    return { ok: true, onde: "fila do controle remoto", quem, diga_ao_adriano: "anotei na fila; é só abrir a conversa Controle remoto do Jarvis (botão no quadro) e dizer faz a fila, ou pedir direto lá; o quadro mostra tudo", o_que_fazer: "abrir a conversa 'Jarvis · Controle remoto' (botão Controle remoto no painel) e dizer 'faz a fila'; ou, no Chrome, pedir para a extensão do Claude 'faz a fila do Jarvis'. O andamento aparece no quadro com foto da tela." };
-  }
-  if (MCP && !precisaNav) {
-    for (const srv of SERVIDORES_TAREFA) {
-      try { await MCP.callTool(srv, "fire_trigger", { trigger_id: TAREFA_AGORA, text: pedido ? "Pedido do Adriano: " + pedido : "Fazer agora as pendências aprovadas." }); ultimoAgora = Date.now(); S.agora = { desde: Date.now(), pid, txt: pedido || "pendências aprovadas", fim: null }; render(); toast("Acordei a tarefa na nuvem agora. Vou mostrar aqui quando terminar.", true); return { ok: true, onde: "tarefa na nuvem do Claude", abre_chrome_no_computador: false, aviso: "a tarefa roda na nuvem; ela não abre janelas nem o Chrome no computador do Adriano" }; }
-      catch (e) { if (!["server_not_connected", "not_in_manifest", "selection_required", "server_not_found"].includes(e && e.code)) { toast("Não consegui acordar agora: " + (e.code || "erro")); break; } }
-    }
-  }
-  toast(precisaNav ? "Não consegui acordar o Chrome do seu computador agora. Confira se o app do Claude está aberto e tente de novo." : "Não consegui acordar a tarefa agora. Tente de novo em um minuto.");
-  return { ok: false, motivo: "não consegui acordar a tarefa", o_que_fazer: precisaNav ? "deixar o computador ligado com o app do Claude aberto e pedir de novo" : "pedir de novo em um minuto" };
+  ultimoAgora = Date.now();
+  toast("Anotado como urgente. O que já está aprovado sai na próxima rodada dos robôs (até 10 minutos).", true);
+  return { ok: true, onde: "app (nuvem)", diga_ao_adriano: "anotei como urgente; o que já está aprovado sai em até 10 minutos pelos robôs na nuvem" };
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b || !b.dataset.agora) return;
@@ -2161,7 +2134,7 @@ document.addEventListener("click", (e) => { if (!e.target.closest("#silencioA"))
 
 /* ===== andamento ao vivo do Vega/Eco no Chrome do computador, com botão Cancelar ===== */
 function cartaoChrome() {
-  const c = S.chromeAgora; if (!c || !c.status) return "";
+  const c = null; if (!c || !c.status) return ""; // controle remoto antigo removido
   /* não volta a aparecer o que já acabou: fechado por você, ou terminado/cancelado há mais de 10 min (na fila há mais de 1 dia também some) */
   const idade = Date.now() - new Date(c.atualizado || c.quando || 0).getTime();
   const final = ["feito", "erro", "cancelado"].includes(c.status);
@@ -2176,8 +2149,6 @@ function cartaoChrome() {
     ${ps.map((x) => `<div class="pq" style="margin-top:4px">✓ ${esc(String(x).slice(0, 90))}</div>`).join("")}
     ${c.foto && /^\/_blob\/[A-Za-z0-9_-]+$/.test(c.foto) ? `<button id="chromeFoto" aria-label="Ampliar a tela" style="display:block;width:100%;margin-top:8px;padding:0;border:1px solid var(--borda);border-radius:10px;overflow:hidden;background:#000;cursor:zoom-in"><img src="${esc(c.foto)}" alt="Tela do Chrome agora" style="display:block;width:100%;height:auto"></button>` : ""}
     ${c.passo ? `<div style="margin-top:6px;font-size:13px;font-weight:600">${vivo ? "Agora: " : ""}${esc(String(c.passo).slice(0, 160))}</div>` : ""}
-    ${c.status === "na_fila" && !(S.controle && /^https:\/\/claude\.ai\/chat\//.test(S.controle.url || "")) ? `<div class="pq" style="margin-top:8px">Para abrir a sua conversa do controle remoto, cole o link dela em Ajustes → Controle remoto do Chrome.</div>` : ""}
-    ${c.status === "na_fila" ? `<a class="btn pri" id="executarAgora" href="${esc(S.controle && /^https:\/\/claude\.ai\/chat\//.test(S.controle.url || "") ? S.controle.url.split("?")[0] : "https://claude.ai/new?q=" + encodeURIComponent(msgExecutar()))}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;width:100%;margin-top:10px;height:44px;font-weight:700">⚡ Abrir o controle remoto</a>` : ""}
     ${vivo || espera || c.status === "na_fila" ? `<button class="btn" id="chromeCancelar" style="width:100%;margin-top:10px;height:40px;border-color:var(--red);color:var(--red)">Cancelar</button>` : ""}
   </div>`;
 }
@@ -2188,18 +2159,8 @@ document.addEventListener("click", async (e) => {
 });
 
 
-document.addEventListener("click", async (e) => { if (!e.target.closest("#controleSalvar") || !S.db) return; const v = ($("#controleUrl").value || "").trim(); if (v && !/^https:\/\/claude\.ai\/chat\//.test(v)) { toast("Cole o link da conversa: começa com https://claude.ai/chat/"); return; } try { await S.db.doc("config/controle").set({ ...(S.controle || {}), url: v }); toast("Controle remoto salvo."); } catch (x) { toast("Não consegui salvar."); } });
 
-/* ===== Executar agora: abre uma conversa do Claude já com a ordem completa (ela usa o Chrome do Adriano) ===== */
-function msgExecutar() {
-  return "Jarvis · Controle remoto: faz a fila do Jarvis agora, no meu Chrome (extensão Claude in Chrome).\n" +
-    "1) Leia o documento chrome/fila do artifact 27a5e6c7-f9bc-4a93-bdc3-d4d3f63217b8 (db_get) e faça os itens com status na_fila, do mais antigo ao mais novo.\n" +
-    "2) A cada passo grave chrome/agora com {pedido, quem, status:\"trabalhando\", passo, passos, foto, cancelar:false, atualizado}. Foto: screenshot com save_to_disk, copie para a pasta de trabalho, suba com upload_asset no mesmo slug e grave a url /_blob/ em foto.\n" +
-    "3) Antes de cada passo leia chrome/agora: se cancelar for true, pare na hora e marque cancelado.\n" +
-    "4) No fim marque feito (ou esperando_adriano) em chrome/agora e no item da fila, e registre em atividades/<id>.\n" +
-    "Cada um na sua função: Vega = Google Ads e pesquisas; Eco = WhatsApp Web; Orion = Gerenciador de Anúncios da Meta.\n" +
-    "Regras: só envie mensagem, publique, ative campanha ou gaste se o pedido disser isso claramente; campanhas novas ficam pausadas; nunca digite senha, código ou cartão e não resolva captcha; responda em português simples.";
-}
+function msgExecutar() { return ""; }
 
 /* ===== botões de WhatsApp do cliente: um para cada número e grupo cadastrado; você toca, confere e envia ===== */
 function msgResumoHoje(cl) { const hoje = new Date().toDateString(); const at = atividadesDe(cl).filter((a) => new Date(a.quando).toDateString() === hoje && a.area !== "whatsapp"); return `Olá! Aqui é o Adriano, da AGK Vendas 👋\n\nResumo do que fizemos hoje para a ${cl.nome}:\n${at.length ? at.slice(0, 8).map((a) => "• " + a.titulo).join("\n") : "• Acompanhamento das campanhas e do perfil"}\n\nSigo acompanhando e te aviso das novidades!`; }
@@ -2970,29 +2931,8 @@ async function duplicarCampanha(cl, x) {
 /* ===================== CENTRAIS · UMA CONVERSA EXCLUSIVA POR CLIENTE =====================
    Cada cliente tem a sua tarefa agendada "AGK · Central <cliente>". O painel grava o pedido em central/<id>
    e acorda a central dele; ela salva os vídeos na pasta do cliente e responde na mesma conversa. */
-var CENTRAIS = { agk: "trig_01FX94NfABaMhqUS7abFSwjq", quiroleste: "trig_016BgPaXCqFUBjv6AGuP5dY8", equilibrio: "trig_01H8Nj8HAGWuFk9fukHmYQcV", desentupidora: "trig_019Jxu4YwS8AZ9fD9w8QMrEY", fiosdeouro: "trig_012ymD1WyDUQ4iwZW5vfCTqt", anacarla: "trig_016BPncX1VTS51zmmjbcozjs", alfa: "trig_01PLM9qsbAL6rNG9RD6sr7JU", docelar: "trig_019Fp4JXqHfH6bYdLvpUoxhk", elizabeth: "trig_014jHAcidgZ7eu1GoBN44FY5", gr: "trig_018vS68v4MLQmtEg432EGsvZ", vozamiga: "trig_01Hjp86sMj6rxY9FkHBT1G29" };
-async function pedirCentral(cliId, texto) {
-  const cl = cliPorId(cliId); const trig = CENTRAIS[cliId];
-  if (!cl) return { ok: false, motivo: "cliente não encontrado" };
-  if (!trig) return { ok: false, motivo: "esse cliente ainda não tem central; peça no chat do Claude para criar" };
-  if (!S.db) return { ok: false, motivo: "sem conexão com os dados agora" };
-  const msg = { de: "adriano", texto: String(texto || "").trim(), quando: new Date().toISOString() };
-  try {
-    const ref = S.db.doc("central/" + cliId); const atual = (S.central && S.central[cliId]) || {};
-    S._cenDoc = { ...atual, msgs: [...(atual.msgs || []), msg].slice(-60), status: "acordando", atualizado: msg.quando };
-    await ref.set(S._cenDoc);
-  } catch (e) { return { ok: false, motivo: "não consegui gravar o pedido" }; }
-  if (!MCP) return { ok: false, motivo: "a central só acorda pelo Chrome ou pelo app do Claude" };
-  for (const srv of SERVIDORES_TAREFA) {
-    try {
-      await MCP.callTool(srv, "fire_trigger", { trigger_id: trig, text: "Pedido do Adriano para " + cl.nome + ": " + msg.texto });
-      try { await S.db.doc("central/" + cliId).update({ status: "trabalhando" }); } catch (e) {}
-      registrarAtividade(cliId, "geral", "Pedido para a central: " + msg.texto.slice(0, 90), msg.texto, "central do cliente");
-      return { ok: true, onde: "Central " + cl.nome, diga_ao_adriano: "a central da " + cl.nome + " já está trabalhando; a resposta e os vídeos aparecem em Vídeos, na pasta dela, e o aviso chega no WhatsApp" };
-    } catch (e) { if (!["server_not_connected", "not_in_manifest", "selection_required", "server_not_found"].includes(e && e.code)) return { ok: false, motivo: "não consegui acordar a central: " + (e.code || "erro") }; }
-  }
-  return { ok: false, motivo: "não consegui acordar a central agora" };
-}
+var CENTRAIS = {}; // centrais antigas removidas: tudo é feito no próprio app
+async function pedirCentral(cliId, texto) { return fazerAgora(texto); }
 function videoCard(v) {
   const st = { pronto: ["c-ok", "Pronto"], para_aprovar: ["c-warn", "Para aprovar"], aprovado: ["c-ok", "Aprovado"], recusado: ["c-cinza", "Recusado"], publicado: ["c-ok", "Publicado"] }[v.status] || ["c-cinza", v.status || "?"];
   const post = v.post && S.redes && S.redes[v.post];
@@ -3150,10 +3090,7 @@ async function avancarTarefa(id, forcar) {
       e.resultado = { texto: txt, quando: new Date().toISOString() }; e.status = "aprovar"; delete e.ajuste; await sv(); terminar(e.agente);
       falar(`${AGNOME[e.agente]} terminou ${e.nome.toLowerCase()} de ${t.titulo}. Está na aba Tarefas para você aprovar.`);
     } else if (e.modo === "nuvem") {
-      e.status = "fazendo"; e.inicio = new Date().toISOString(); await sv();
-      const f = await fazerAgora(instrucaoNuvem(t, i));
-      if (!f || f.ok === false) { e.status = "fila"; e.erro = "não consegui acordar a tarefa na nuvem: " + ((f && f.motivo) || "erro") + ". Toque em Fazer de novo ou espere a próxima rodada."; await sv(); }
-      else falar(`Passei "${e.nome}" para a ${AGNOME[e.agente]} na nuvem. Leva alguns minutos; aviso quando estiver pronto.`);
+      e.status = "fila"; e.erro = "Esta etapa (" + e.nome + ") ainda está sendo ligada no app novo. Por enquanto faça pelo chat do Claude e marque como feita."; await sv();
     } else if (e.modo === "agendar") {
       e.status = "aprovar"; e.resultado = { texto: "Escolha o dia e a hora para publicar e toque em Agendar." }; await sv();
     } else if (e.modo === "ativar") {
