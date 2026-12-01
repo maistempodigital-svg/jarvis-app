@@ -10,11 +10,12 @@ export const VERSAO = typeof __VERSAO__ !== "undefined" ? __VERSAO__ : "0.0.0";
 
 const maior = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 
-export async function avisarQueAbriu() { if (ehAndroid()) { try { await CapacitorUpdater.notifyAppReady(); } catch (e) {} } }
+let avisado = false;
+export async function avisarQueAbriu() { if (avisado || !ehAndroid()) return; avisado = true; try { await CapacitorUpdater.notifyAppReady(); } catch (e) { avisado = false; } }
 
 // lê o manifesto pelo lado nativo (o GitHub não libera leitura direta pela tela)
 async function lerManifesto(url) {
-  if (ehAndroid()) { const r = await CapacitorHttp.get({ url, headers: { "Cache-Control": "no-cache" } }); return typeof r.data === "string" ? JSON.parse(r.data) : r.data; }
+  if (ehAndroid()) { const r = await CapacitorHttp.get({ url: url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), headers: { "Cache-Control": "no-cache" }, responseType: "text" }); if (r.status && r.status >= 400) throw new Error("manifesto " + r.status); return typeof r.data === "string" ? JSON.parse(r.data) : r.data; }
   if (ehPC()) return window.jarvisPC.lerManifesto(url);
   return (await fetch(url, { cache: "no-store" })).json();
 }

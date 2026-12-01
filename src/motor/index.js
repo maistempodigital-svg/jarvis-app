@@ -323,6 +323,8 @@ window.JARVIS_MOTOR = { blocoTime: () => blocoTimeHTML({ claude: situacao.temCha
 /* ---------- ao abrir ---------- */
 window.addEventListener("jm-chaves", () => atualizarSituacao());
 try { banco.collection("empresas").onSnapshot(() => atualizarSituacao()); ouvirAvisosDaNuvem(banco); iniciarClientes(); } catch (e) {}
+// avisa o atualizador JÁ: se demorar (login/internet), o Android desfaz a atualização e volta para a versão velha
+avisarQueAbriu().catch(() => {});
 (async () => {
   aoRegistrar(registrarNaNuvem);
   try { const ok = await iniciarSincronia(aplicarDaNuvem); if (!ok && !localStorage.getItem("jmSemLogin")) setTimeout(telaLogin, 1200); }
@@ -335,7 +337,11 @@ try { banco.collection("empresas").onSnapshot(() => atualizarSituacao()); ouvirA
   else setTimeout(() => precarregar(padrao).catch(() => {}), 1500); // deixa a voz pronta na memória
   if (!situacao.temChave) setTimeout(() => avisar("Para o Jarvis pensar, cole a chave do Claude em Ajustes → Motor do Jarvis."), 2500);
   apresentarNovidades().catch(() => {});
-  setTimeout(() => procurarAtualizacao(avisar).catch(() => {}), 8000);
+  setTimeout(() => procurarAtualizacao(avisar).catch((e) => registrar("atualizacao", "falhou: " + (e && e.message || e), e)), 8000);
+  // confere de novo a cada 30 minutos e sempre que o app volta para a tela
+  setInterval(() => procurarAtualizacao(avisar).catch(() => {}), 30 * 60e3);
+  let ultimaConf = Date.now();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ultimaConf > 5 * 60e3) { ultimaConf = Date.now(); procurarAtualizacao(avisar).catch(() => {}); } });
   iniciarAvisos().catch(() => {});
   try {
     // 1ª vez com as vozes novas: troca a Faber (robótica) pela Microsoft Antônio, se disponível

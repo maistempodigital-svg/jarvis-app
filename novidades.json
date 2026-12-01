@@ -1,9 +1,9 @@
 {
-  "titulo": "Clientes no Jarvis",
-  "itens": [
-    "A aba Clientes agora se monta sozinha: os perfis do Google que a sua conta administra aparecem automaticamente.",
-    "Novo botão + Adicionar: cadastre um cliente com WhatsApp, Google, página do Facebook e contas de anúncio.",
-    "Dentro de cada cliente, o botão Editar ligações completa ou muda as conexões.",
-    "Remover cliente pede confirmação dupla, e o histórico fica guardado."
-  ]
+ "titulo": "Novidades",
+ "itens": [
+  "Tudo da versão antiga foi removido: nada de fila, controle remoto ou tarefas antigas.",
+  "Atualização automática consertada: o app confere sozinho ao abrir, a cada 30 minutos e quando volta para a tela.",
+  "Clientes: as 20 páginas da Meta entram sozinhas, com ficha do negócio preenchida e anúncios ligados.",
+  "Alertas críticos sem som de alarme: o Jarvis fala o aviso."
+ ]
 }
