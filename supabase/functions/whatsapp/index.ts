@@ -27,7 +27,7 @@ async function lerResposta(r: Response) {
   try { return JSON.parse(txt); } catch { return {}; }
 }
 async function chamarMCP(ferramenta: string, args: Record<string, unknown>) {
-  const chave = Deno.env.get("WHATSMCP_KEY");
+  const chave = (Deno.env.get("WHATSMCP_KEY") || "").replace(/^\s*(valor:|value:)?\s*(bearer\s+)?["']?/i, "").replace(/["']?\s*$/, "") || undefined;
   if (!chave) return { code: "capability_disabled", message: "falta a chave do WhatsApp (segredo WHATSMCP_KEY) no servidor" };
   const base: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: "Bearer " + chave };
   const ini = await fetch(URL_MCP, { method: "POST", headers: base, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "jarvis-agk", version: "1" } } }) });
