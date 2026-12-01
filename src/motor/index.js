@@ -12,6 +12,7 @@ import { lerChave, salvarChave } from "./cofre.js";
 import { blocoTimeHTML } from "./time.js";
 import { lerBase, salvarBase, adicionarExtra, apagarExtra } from "./empresa.js";
 import { iniciarGoogleAds } from "./googleads.js";
+import { iniciarLeitorZap, estadoLeitorZap, liberarLeitorZap } from "./zap-leitor.js";
 import "./arquivos.js";
 import { iniciarClientes } from "./clientes.js";
 import { saudeDoPerfil, buscarEmpresas, clientesGoogle, resumoCliente } from "./google.js";
@@ -41,6 +42,7 @@ async function atualizarSituacao() {
   for (const k of ["google_tts", "elevenlabs", "google_maps"]) situacao.chaves[k] = !!(await lerChave(k));
   for (const v of todasPiper()) situacao.baixadas[v.id] = await vozBaixada(v);
   situacao.perm = await estadoPermissoes();
+  try { const z = await estadoLeitorZap(); if (z && situacao.perm) situacao.perm.leitorZap = !!z.permitido; else if (z) situacao.perm = { leitorZap: !!z.permitido }; } catch (e) {}
   redesenhar();
 }
 
@@ -155,6 +157,7 @@ function blocoAjustes() {
   </div>
   <div class="rot">Voz do Jarvis · em uso: ${esc(nomeVoz(vozAtual()))}</div>
   <div class="sec lista" style="margin-top:0">
+    <div class="card jm-caixa"><label class="jm-chave"><input type="checkbox" id="jmLegendaVoz" ${c.legendaVoz !== false ? "checked" : ""}> <span><b>Mostrar o que eu falo</b> · escrita discreta acima da barra de digitar</span></label></div>
     <div class="card jm-caixa"><label class="jm-chave"><input type="checkbox" id="jmEfeito" ${c.efeitoJarvis ? "checked" : ""}> <span><b>Estilo Jarvis</b> · mais grave, com leve efeito de computador</span></label>
       <label class="pq">Velocidade da fala <input type="range" id="jmVelocidade" min="0.8" max="1.2" step="0.02" value="${c.velocidade}"></label>
       <label class="jm-chave"><input type="checkbox" data-jm-cfg="revezar" ${c.revezar !== false ? "checked" : ""}> <span><b>Revezar</b>: se a voz escolhida falhar ou a cota acabar, usa a próxima (Microsoft → Google → ElevenLabs → offline)</span></label>
@@ -178,7 +181,7 @@ function blocoAjustes() {
     <div class="jm-fila"><button class="btn" id="jmCopiarRegistro">Copiar tudo</button><button class="btn" id="jmLimparRegistro">Limpar</button></div></div>
   <div class="rot">Avisos</div>
   <div class="sec lista" style="margin-top:0">
-    ${ehAndroid() ? linhaPerm("notificacoes", "Notificações", "Sininho, lembretes e resumo do dia") + linhaPerm("sobreApps", "Aparecer sobre outros apps", "O Jarvis abre na frente quando for crítico") + linhaPerm("telaCheia", "Alertas em tela cheia", "Aviso crítico mesmo com a tela bloqueada") + linhaPerm("bateria", "Não economizar bateria", "Para o Jarvis não dormir") : '<div class="card jm-caixa pq">No computador os avisos aparecem no próprio programa.</div>'}
+    ${ehAndroid() ? linhaPerm("leitorZap", "Ler o WhatsApp dos clientes", "Só o WhatsApp: quando um cliente cadastrado manda mensagem, o Jarvis te pergunta se precisa de ação") + linhaPerm("notificacoes", "Notificações", "Sininho, lembretes e resumo do dia") + linhaPerm("sobreApps", "Aparecer sobre outros apps", "O Jarvis abre na frente quando for crítico") + linhaPerm("telaCheia", "Alertas em tela cheia", "Aviso crítico mesmo com a tela bloqueada") + linhaPerm("bateria", "Não economizar bateria", "Para o Jarvis não dormir") : '<div class="card jm-caixa pq">No computador os avisos aparecem no próprio programa.</div>'}
     <div class="card jm-caixa">
       <label class="jm-chave"><input type="checkbox" data-jm-cfg="sininho" ${c.sininho !== false ? "checked" : ""}> <span><b>Sininho</b> na barra quando houver pendências</span></label>
       <label class="jm-chave"><input type="checkbox" data-jm-cfg="lembretes" ${c.lembretes !== false ? "checked" : ""}> <span><b>Lembrar</b> se eu não vir (até 3 vezes, a cada ${Number(c.lembreteMin || 30)} min)</span></label>
@@ -219,6 +222,7 @@ document.addEventListener("click", async (e) => {
     catch (x) { situacao.teste = "Não funcionou: " + (x.message || x.code); }
     redesenhar();
   } else if (b.dataset.jmBaixar) { const v = todasPiper().find((x) => x.id === b.dataset.jmBaixar); if (v) baixarComProgresso(v); }
+  else if (b.id === "jmLegendaVoz") { mudarConfig({ legendaVoz: b.checked }); }
   else if (b.id === "jmEfeito") { mudarConfig({ efeitoJarvis: b.checked }); }
   else if (b.dataset.jmOuvir) { const id = b.dataset.jmOuvir; avisar("Gerando a voz…"); testarVoz(id, "Olá, Adriano. Eu sou o Jarvis. Para te ajudar, preciso de dois minutos. Está tudo pronto por aqui.").catch((x) => avisar("Essa voz falhou: " + ((x && x.message) || x))); }
   else if (b.dataset.jmTestarGoogle !== undefined) {
@@ -271,6 +275,7 @@ document.addEventListener("click", async (e) => {
     mudarConfig({ vozesExtras: [...(config().vozesExtras || []).filter((v) => v.nome !== nome), { nome, onnx: link }] });
     const v = todasPiper().find((x) => x.id === "piper:extra:" + nome); if (v) baixarComProgresso(v);
   }
+  else if (b.dataset.jmLiberar === "leitorZap") { await liberarLeitorZap(); setTimeout(atualizarSituacao, 1500); }
   else if (b.dataset.jmLiberar) { await liberar(b.dataset.jmLiberar); setTimeout(atualizarSituacao, 1500); }
   else if (b.dataset.jmCfg) { mudarConfig({ [b.dataset.jmCfg]: b.checked }); if (b.dataset.jmCfg === "resumoLigado") agendarResumo(); if (b.dataset.jmCfg === "sininho") atualizarSininho(); }
   else if (b.id === "jmTesteSininho") { try { await Alerta.sininho({ quantidade: 2, texto: "Teste: 1 item para aprovar, 1 tarefa hoje. Toque para o Jarvis te contar." }); avisar("Olhe a barra do celular."); } catch (x) { avisar("Libere as notificações primeiro."); } }
@@ -324,7 +329,7 @@ window.JARVIS_MOTOR = { blocoTime: () => blocoTimeHTML({ claude: situacao.temCha
 
 /* ---------- ao abrir ---------- */
 window.addEventListener("jm-chaves", () => atualizarSituacao());
-try { banco.collection("empresas").onSnapshot(() => atualizarSituacao()); ouvirAvisosDaNuvem(banco); iniciarClientes(); iniciarGoogleAds(); } catch (e) {}
+try { banco.collection("empresas").onSnapshot(() => atualizarSituacao()); ouvirAvisosDaNuvem(banco); iniciarClientes(); iniciarGoogleAds(); iniciarLeitorZap(); } catch (e) {}
 // avisa o atualizador JÁ: se demorar (login/internet), o Android desfaz a atualização e volta para a versão velha
 avisarQueAbriu().catch(() => {});
 (async () => {

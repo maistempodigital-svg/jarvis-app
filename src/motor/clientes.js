@@ -18,7 +18,7 @@ function montar() {
   const lista = [], usados = new Set();
   for (const [id, c] of Object.entries(manuais)) {
     if (c.removido) { if (c.google) usados.add(c.google); continue; }
-    lista.push({ id, nome: c.nome || id, google: c.google || null, page: c.page || null, ads: Array.isArray(c.ads) ? c.ads : [], gads: Array.isArray(c.gads) ? c.gads : [], whatsapp: c.whatsapp || null, manual: true });
+    lista.push({ id, nome: c.nome || id, google: c.google || null, page: c.page || null, ads: Array.isArray(c.ads) ? c.ads : [], gads: Array.isArray(c.gads) ? c.gads : [], whatsapp: c.whatsapp || null, zap_contatos: c.zap_contatos || "", manual: true });
     if (c.google) usados.add(c.google);
   }
   for (const [chave, e] of Object.entries(empresas)) {
@@ -57,6 +57,7 @@ function formulario(id) {
     ${campo("WhatsApp da empresa", inp("jmCliZap", atual ? atual.whatsapp : "", "11 99999-9999", 'inputmode="tel"'), "Só para mandar resumo, resultado e cobrança desse cliente (cada um só recebe o que é dele).")}
     ${campo("Google Meu Negócio", `<select id="jmCliGoogle" style="width:100%;height:44px;border-radius:12px;border:1px solid var(--borda);background:var(--bg);color:var(--txt);margin-top:4px"><option value="">— não ligar —</option>${opcoesG}</select>`, Object.keys(empresas).length ? "Lista dos perfis que a sua conta do Google administra." : "Nenhum perfil do Google encontrado ainda.")}
     ${campo("Página do Facebook / Instagram", `<select id="jmCliPageSel" style="width:100%;height:44px;border-radius:12px;border:1px solid var(--borda);background:var(--bg);color:var(--txt);margin-top:4px"><option value="">— escolher da sua Meta —</option>${paginas.filter((p) => !CL.some((c) => c.page === p.page_id && c.id !== id) || (atual && atual.page === p.page_id)).map((p) => `<option value="${esc(p.page_id)}" ${atual && atual.page === p.page_id ? "selected" : ""}>${esc(p.nome)}${p.ig_user ? " (@" + esc(p.ig_user) + ")" : ""}</option>`).join("")}</select>` + inp("jmCliPage", atual ? atual.page : "", "ou cole o ID da página", 'inputmode="numeric"'), "Com a página ligada, o Instagram dela aparece na aba Postagem.")}
+    ${campo("Como aparece no seu WhatsApp", inp("jmCliZapContatos", atual ? (atual.zap_contatos || "") : "", "Ex.: Dr. Marcos Quiro, 11 98888-7777"), "Nomes ou outros números desse cliente no seu WhatsApp (separe por vírgula). O Jarvis usa para reconhecer as mensagens dele.")}
     ${campo("Contas do Google Ads", inp("jmCliGads", atual ? (atual.gads || []).join(", ") : "", "Ex.: 321-358-8409", 'inputmode="numeric"'), "Precisa ter o script Jarvis AGK instalado na conta. Se tiver mais de uma, separe por vírgula.")}
     ${campo("Contas de anúncio da Meta", inp("jmCliAds", atual ? (atual.ads || []).join(", ") : "", "Ex.: 1241216923333395", 'inputmode="numeric"'), "Se tiver mais de uma, separe por vírgula.")}
     ${!atual && Object.entries(manuais).some(([, c]) => c.removido) ? `<div style="text-align:left;margin-top:14px"><span class="pq" style="font-weight:700">Ou traga de volta um que você tirou:</span><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${Object.entries(manuais).filter(([, c]) => c.removido).map(([k, c]) => `<button class="btn" style="height:34px;font-size:13px;padding:0 10px" data-jm-cli-voltar="${esc(k)}">↩ ${esc(c.nome || k)}</button>`).join("")}</div></div>` : ""}
@@ -83,7 +84,7 @@ document.addEventListener("click", async (e) => {
     if (zap && (zap.length < 10 || zap.length > 13)) { toast("O WhatsApp parece errado. Use DDD + número."); return; }
     const page = soNumeros(val("jmCliPage")) || soNumeros(val("jmCliPageSel"));
     const gads = String(val("jmCliGads")).split(/[\s,;]+/).map(soNumeros).filter((x) => x.length === 10);
-    const dados = { nome, whatsapp: zap ? (zap.length <= 11 ? "55" + zap : zap) : null, google: val("jmCliGoogle") || null, page: page || null, ads: ids(val("jmCliAds")), gads, removido: false, atualizado: new Date().toISOString() };
+    const dados = { nome, whatsapp: zap ? (zap.length <= 11 ? "55" + zap : zap) : null, google: val("jmCliGoogle") || null, page: page || null, ads: ids(val("jmCliAds")), gads, zap_contatos: String(val("jmCliZapContatos") || "").slice(0, 500), removido: false, atualizado: new Date().toISOString() };
     let id = b.dataset.id;
     if (!id) { id = slug(nome); const CL = painel("CLIENTES") || []; if (CL.some((c) => c.id === id)) id = id + Date.now().toString(36).slice(-4); dados.criado = new Date().toISOString(); }
     await db.doc("clientes/" + id).set(dados, { merge: true });

@@ -18,7 +18,7 @@
 
 /* App nativo: não existe "instalar na tela inicial" */
 #instalar, #instalar2, #instalar3 { display: none !important; }
-.jm-legenda { position: fixed; left: 16px; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); z-index: 9998; background: rgba(11, 21, 32, .88); color: #fff; border: 1px solid rgba(227, 38, 60, .6); border-radius: 14px; padding: 12px 14px; font-size: 16px; line-height: 1.4; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); pointer-events: none; }
+.jm-legenda { position: fixed; left: 50%; transform: translateX(-50%); width: min(880px, calc(100% - 32px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 9998; background: transparent; color: var(--txt2, #6b7280); font-size: 14px; font-style: italic; line-height: 1.4; text-align: left; padding: 0 6px; pointer-events: none; opacity: .9; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 /* segurar para falar: o Android não pode transformar o toque longo em rolagem ou menu (isso cortava a gravação) */
 #miniJ, #palco, #micPC { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 

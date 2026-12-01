@@ -4,6 +4,7 @@ const CHAVE = "jarvisMotorConfig";
 export const PADRAO = {
   modeloRapido: "claude-haiku-5-5",   // perguntas e ordens simples
   modeloCompleto: "claude-sonnet-5-5", // criar, analisar, planejar
+  legendaVoz: true,                    // mostra, discreto, o que você está falando
   efeitoJarvis: true,                  // leve efeito metálico + voz mais grave e pausada
   velocidade: 0.94,                    // 1 = normal; menor = mais pausado
   urlAtualizacao: "https://github.com/maistempodigital-svg/jarvis-app/releases/latest/download/manifesto.json", // de onde vêm as telas novas

@@ -6,6 +6,7 @@
 //    (Whisper offline, grátis), mostrando o texto ao vivo enquanto você fala.
 import { Ouvido } from "capacitor-ouvido-agk";
 import { ehAndroid, ehPC } from "./plataforma.js";
+import { config } from "./config.js";
 
 const finais = new Set();
 const emitir = (text) => { text = String(text || "").trim(); if (text) finais.forEach((f) => { try { f({ text }); } catch (e) {} }); };
@@ -16,7 +17,10 @@ let ultimoParcial = "", reconWeb = null, caixa = null, fimWeb = null, fimPC = nu
 /* legenda ao vivo do que o Adriano está falando */
 let legenda = null;
 function mostrarLegenda(t) {
+  if (config().legendaVoz === false) return; // desligada em Ajustes
   if (!legenda) { legenda = document.createElement("div"); legenda.className = "jm-legenda"; document.body.appendChild(legenda); }
+  /* escrita discreta logo acima da barra de digitar (igual ao ditado do Claude) */
+  try { const cx = document.getElementById("cmd"); const r = cx && cx.getBoundingClientRect(); if (r && r.width) { legenda.style.left = r.left + "px"; legenda.style.width = r.width + "px"; legenda.style.transform = "none"; legenda.style.bottom = (window.innerHeight - r.top + 6) + "px"; } } catch (e) {}
   legenda.textContent = t || "Pode falar…";
 }
 function tirarLegenda() { if (legenda) { legenda.remove(); legenda = null; } }
