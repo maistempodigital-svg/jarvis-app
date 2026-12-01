@@ -4,7 +4,8 @@
 import { db } from "./db.js";
 import { sample, testarChave } from "./cerebro.js";
 import { tts, listaParaPainel, todasPiper, vozBaixada, baixarVoz, falar, precarregar, testarVoz, VOZES_MS } from "./voz.js";
-import { disponivelMS, listarGoogle, listarEleven } from "./nuvem.js";
+import { disponivelMS, listarGoogle, listarEleven, vozesMSFuncionando, conferirVozesMS, situacaoConferenciaMS, usoEleven } from "./nuvem.js";
+import { resumo, mesAtual, mesPassado, precos, mudarPreco, cotacao, atualizarCotacao } from "./gastos.js";
 import { registrar, lerRegistro, limparRegistro, textoRegistro } from "./registro.js";
 import { ditado } from "./ouvir.js";
 import { mcp, arquivos } from "./conexoes.js";
@@ -32,7 +33,9 @@ const avisar = (t) => { try { window.toast ? window.toast(t, true) : console.log
 const confirmarApagar = async (msg) => { try { const c = (0, eval)("confirmar"); if (typeof c === "function") return await c(msg, "Apagar", true); } catch (e) {} return window.confirm(msg) && window.confirm("Confirmação final: tem certeza?"); };
 const redesenhar = () => { try { window.render && window.render(); } catch (e) {} };
 
-const situacao = { temChave: false, baixadas: {}, baixando: {}, teste: "", perm: null, chaves: {}, listas: (() => { try { return JSON.parse(localStorage.getItem("jmListasVoz") || "{}"); } catch (e) { return {}; } })() };
+const ehFeminina = (v) => /femin|female/i.test(String((v && v.sub) || "")) || /Thalita|Francisca/i.test(String((v && v.id) || ""));
+const situacao = { temChave: false, baixadas: {}, baixando: {}, teste: "", perm: null, chaves: {}, gastosAberto: false, gastos: null, gastosPassado: null, elevenUso: null,
+  listas: (() => { try { const l = JSON.parse(localStorage.getItem("jmListasVoz") || "{}"); for (const k of Object.keys(l)) l[k] = (l[k] || []).filter((v) => !ehFeminina(v)); return l; } catch (e) { return {}; } })() };
 
 let empresa = { base: "", extras: [] }, empresas = [];
 async function atualizarSituacao() {
@@ -114,6 +117,55 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest && e.target.closest("#jmLogin input")) document.getElementById("jmLoginOk")?.click(); });
 
+/* ---------- Gastos (Ajustes → Gastos) ---------- */
+const reais = (usd) => "R$ " + (usd * cotacao()).toFixed(2).replace(".", ",");
+const dolar = (usd) => "US$ " + (usd < 0.01 && usd > 0 ? usd.toFixed(4) : usd.toFixed(2));
+const mil = (n) => Number(n || 0).toLocaleString("pt-BR");
+const nomeMes = (m) => { const [a, n] = m.split("-"); return ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][+n - 1] + " de " + a; };
+async function carregarGastos() {
+  await atualizarCotacao();
+  situacao.gastos = await resumo(mesAtual()); situacao.gastosPassado = await resumo(mesPassado());
+  redesenhar();
+}
+function blocoGastos() {
+  const g = situacao.gastos, P = precos(), c = config();
+  const cab = `<div class="rot">Gastos</div><div class="sec card jm-caixa"><div class="jm-linha" style="padding:0"><div style="flex:1"><b>Quanto o Jarvis está gastando</b><div class="pq">${g ? `${nomeMes(g.mes)}: <b>${reais(g.usdTotal)}</b> (${dolar(g.usdTotal)})` : "Claude, vozes e planos, mês a mês"}</div></div>
+    <button class="btn ${situacao.gastosAberto ? "" : "pri"}" id="jmGastos">${situacao.gastosAberto ? "Fechar" : "Abrir"}</button></div>`;
+  if (!situacao.gastosAberto) return cab + "</div>";
+  if (!g) return cab + '<div class="pq">Somando…</div></div>';
+  const linhaModelo = ([mod, m]) => `<div class="card jm-linha"><div style="flex:1"><b style="font-size:13px">${esc((P[mod] && P[mod].nome) || mod)}</b><div class="pq">${mil(m.chamadas)} chamadas · entrada ${mil(m.entrada)} · saída ${mil(m.saida)} · cache ${mil(m.cacheLeitura + m.cacheEscrita)} tokens</div></div><b style="font-size:13px">${reais(m.usd)}</b></div>`;
+  const vz = (k) => (g.voz[k] || { letras: 0, falas: 0 });
+  const gm = vz("google").letras, gratis = P.google.gratisMes;
+  const eu = situacao.elevenUso;
+  const campo = (chave, campoP, rotulo) => `<label class="pq" style="flex:1;min-width:120px">${rotulo}<input type="number" step="any" min="0" data-jm-preco="${chave}|${campoP}" value="${esc(P[chave][campoP])}"></label>`;
+  return cab + `
+    <div class="pq">Total de ${nomeMes(g.mes)}: <b>${reais(g.usdTotal)}</b> · ${dolar(g.usdTotal)} · dólar a ${cotacao().toFixed(2).replace(".", ",")}${g.aparelhos.length ? " · somando: " + esc([...new Set(g.aparelhos)].join(", ")) : ""}</div>
+    ${situacao.gastosPassado && situacao.gastosPassado.usdTotal ? `<div class="pq">Mês passado (${nomeMes(situacao.gastosPassado.mes)}): ${reais(situacao.gastosPassado.usdTotal)}</div>` : ""}
+    ${Number(c.tetoMensal) ? `<div class="pq">Teto do mês: R$ ${Number(c.tetoMensal).toFixed(2).replace(".", ",")} · ${Math.min(999, Math.round((g.usdTotal * cotacao() * 100) / Number(c.tetoMensal)))}% usado</div>` : ""}
+    <b style="margin-top:6px">Claude (o cérebro) · ${reais(g.usdClaude)}</b>
+    ${Object.entries(g.claude).map(linhaModelo).join("") || '<div class="pq">Ainda sem uso neste mês.</div>'}
+    <div class="pq">Só conta o que passa por este app. O robô do Google no servidor (respostas de avaliações) usa a mesma chave e não entra aqui. Conta exata: console.anthropic.com → Usage.</div>
+    <b style="margin-top:6px">Voz</b>
+    <div class="card jm-linha"><div style="flex:1"><b style="font-size:13px">Microsoft</b><div class="pq">${mil(vz("microsoft").letras)} letras · ${mil(vz("microsoft").falas)} falas</div></div><b style="font-size:13px">grátis</b></div>
+    <div class="card jm-linha"><div style="flex:1"><b style="font-size:13px">Google</b><div class="pq">${mil(gm)} de ${mil(gratis)} letras grátis do mês (${Math.min(100, Math.round((gm * 100) / (gratis || 1)))}%)</div></div><b style="font-size:13px">${g.usdGoogle ? reais(g.usdGoogle) : "grátis"}</b></div>
+    <div class="card jm-linha"><div style="flex:1"><b style="font-size:13px">ElevenLabs</b><div class="pq">${mil(vz("eleven").letras)} letras por este app${eu ? ` · na conta: ${mil(eu.usadas)} de ${mil(eu.limite)} (plano ${esc(eu.plano || "")})${eu.zeraEm ? ", zera em " + esc(eu.zeraEm.toLocaleDateString("pt-BR")) : ""}` : ""}</div></div><b style="font-size:13px">${P.eleven.planoMes ? reais(P.eleven.planoMes) + "/mês" : "plano grátis"}</b></div>
+    ${situacao.chaves.elevenlabs ? '<button class="btn" id="jmUsoEleven">Ver o uso real da conta ElevenLabs</button>' : ""}
+    <b style="margin-top:6px">Preços (dólar por 1 milhão) · dá para corrigir</b>
+    <div class="pq">Sonnet 5.5</div><div class="jm-fila">${campo("claude-sonnet-5-5", "entrada", "Entrada")}${campo("claude-sonnet-5-5", "saida", "Saída")}${campo("claude-sonnet-5-5", "cacheLeitura", "Cache (leitura)")}</div>
+    <div class="pq">Haiku 5.5 (até 100 mil tokens; acima disso tudo ×5)</div><div class="jm-fila">${campo("claude-haiku-5-5", "entrada", "Entrada")}${campo("claude-haiku-5-5", "saida", "Saída")}${campo("claude-haiku-5-5", "cacheLeitura", "Cache (leitura)")}</div>
+    <div class="pq">Voz</div><div class="jm-fila">${campo("google", "porMilhao", "Google (depois da cota)")}${campo("eleven", "planoMes", "ElevenLabs: plano por mês (US$)")}</div>
+    <div class="jm-fila"><label class="pq" style="flex:1;min-width:120px">Dólar (R$)<input type="number" step="0.01" min="1" id="jmCotacao" value="${esc(cotacao())}"></label>
+      <label class="pq" style="flex:1;min-width:120px">Teto do mês (R$, 0 = sem teto)<input type="number" step="1" min="0" id="jmTeto" value="${esc(Number(c.tetoMensal) || 0)}"></label></div>
+    <div class="pq">${c.cotacaoManual ? "Dólar escrito à mão." : "O dólar se atualiza sozinho 2 vezes por dia."} Passou do teto: o Jarvis avisa (1 vez por dia).</div>
+    <div class="jm-fila"><button class="btn" id="jmGastosAtualizar">Atualizar</button></div></div>`;
+}
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.dataset && t.dataset.jmPreco) { const [k, cpo] = t.dataset.jmPreco.split("|"); mudarPreco(k, cpo, t.value); carregarGastos(); }
+  else if (t.id === "jmCotacao") { const v = Number(t.value); if (v > 1) { mudarConfig({ cotacao: v, cotacaoManual: true }); redesenhar(); } }
+  else if (t.id === "jmTeto") { mudarConfig({ tetoMensal: Math.max(0, Number(t.value) || 0) }); redesenhar(); }
+});
+
 /* ---------- bloco "Motor do Jarvis" dentro de Ajustes ---------- */
 function blocoAjustes() {
   const c = config();
@@ -162,12 +214,14 @@ function blocoAjustes() {
       <label class="pq">Velocidade da fala <input type="range" id="jmVelocidade" min="0.8" max="1.2" step="0.02" value="${c.velocidade}"></label>
       <label class="jm-chave"><input type="checkbox" data-jm-cfg="revezar" ${c.revezar !== false ? "checked" : ""}> <span><b>Revezar</b>: se a voz escolhida falhar ou a cota acabar, usa a próxima (Microsoft → Google → ElevenLabs → offline)</span></label>
       <button class="btn" id="jmOuvirJarvis">▶ Ouvir a voz em uso</button></div>
-    ${disponivelMS() ? `<div class="pq" style="margin:6px 4px 0"><b>Microsoft</b> · grátis, sem chave, precisa de internet</div>${VOZES_MS.map(linhaNuvem).join("")}` : '<div class="card jm-caixa pq">As vozes da Microsoft funcionam no app do celular e do computador.</div>'}
-    <div class="pq" style="margin:10px 4px 0"><b>Google</b> · cota grátis por mês (as "Chirp HD" são as mais naturais)</div>
+    ${disponivelMS() ? `<div class="pq" style="margin:6px 4px 0"><b>Microsoft</b> · grátis, sem chave, precisa de internet · só masculinas do Brasil</div>${vozesMSFuncionando().map(linhaNuvem).join("")}
+      <div class="card jm-caixa"><div class="pq">${(() => { const c = situacaoConferenciaMS(); return c.conferindo ? "Conferindo as vozes masculinas da Microsoft… (uns segundos)" : c.quando ? `Conferidas em ${esc(new Date(c.quando).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}: aparecem aqui só as que responderam (${vozesMSFuncionando().length} de ${VOZES_MS.length}). As outras a Microsoft não libera no serviço grátis.` : "Ainda não conferi as outras vozes masculinas. Por enquanto aparece só a Antônio, que sempre funcionou."; })()}</div>
+      <button class="btn" id="jmConferirMS" ${situacaoConferenciaMS().conferindo ? "disabled" : ""}>Conferir as vozes de novo</button></div>` : '<div class="card jm-caixa pq">As vozes da Microsoft funcionam no app do celular e do computador.</div>'}
+    <div class="pq" style="margin:10px 4px 0"><b>Google</b> · 1 milhão de letras grátis por mês · só masculinas (as "Chirp3 HD" são as mais naturais)</div>
     <div class="card jm-caixa">${campoChave("google_tts", "Chave do Google (Text-to-Speech)", "AIza...")}
       <button class="btn" id="jmListarGoogle" ${situacao.chaves.google_tts ? "" : "disabled"}>Carregar vozes do Google</button></div>
     ${(situacao.listas.google || []).map(linhaNuvem).join("")}
-    <div class="pq" style="margin:10px 4px 0"><b>ElevenLabs</b> · a mais expressiva; cota grátis pequena</div>
+    <div class="pq" style="margin:10px 4px 0"><b>ElevenLabs</b> · a mais natural (dá para clonar a sua voz) · cota grátis pequena · as femininas ficam de fora</div>
     <div class="card jm-caixa">${campoChave("elevenlabs", "Chave da ElevenLabs", "sk_...")}
       <button class="btn" id="jmListarEleven" ${situacao.chaves.elevenlabs ? "" : "disabled"}>Carregar vozes da ElevenLabs</button></div>
     ${(situacao.listas.eleven || []).map(linhaNuvem).join("")}
@@ -176,6 +230,7 @@ function blocoAjustes() {
     <div class="card jm-caixa"><b>Adicionar voz por link</b><div class="pq">Para uma voz nova (ex.: a sua voz treinada): cole o link do arquivo .onnx.</div>
       <div class="jm-fila"><input id="jmVozNome" placeholder="Nome (ex.: Minha voz)"><input id="jmVozLink" placeholder="https://…/voz.onnx"></div><button class="btn" id="jmVozAdd">Adicionar e baixar</button></div>
   </div>
+  ${blocoGastos()}
   <div class="rot">Registro de erros</div>
   <div class="sec card jm-caixa">${(() => { const l = lerRegistro(); return l.length ? `<div class="pq">${l.length} erro(s) anotado(s). Os mais recentes:</div><div class="jm-registro">${l.slice(0, 8).map((r) => `<div><span class="pq">${esc(new Date(r.quando).toLocaleString("pt-BR"))} · ${esc(r.onde)}</span><br>${esc(r.msg)}</div>`).join("")}</div>` : '<div class="pq">Nenhum erro anotado. 👍</div>'; })()}
     <div class="jm-fila"><button class="btn" id="jmCopiarRegistro">Copiar tudo</button><button class="btn" id="jmLimparRegistro">Limpar</button></div></div>
@@ -266,6 +321,10 @@ document.addEventListener("click", async (e) => {
     try { situacao.listas[g ? "google" : "eleven"] = await (g ? listarGoogle() : listarEleven()); try { localStorage.setItem("jmListasVoz", JSON.stringify(situacao.listas)); } catch (x) {} redesenhar(); avisar("Vozes carregadas. Toque em ▶ para ouvir."); }
     catch (x) { registrar("voz", (g ? "Google" : "ElevenLabs") + ": não listou as vozes: " + x.message, x); avisar("Não consegui: " + x.message); }
   }
+  else if (b.id === "jmGastos") { situacao.gastosAberto = !situacao.gastosAberto; redesenhar(); if (situacao.gastosAberto) carregarGastos().catch((x) => avisar("Não consegui somar: " + x.message)); }
+  else if (b.id === "jmGastosAtualizar") { avisar("Somando…"); carregarGastos().catch((x) => avisar("Não consegui somar: " + x.message)); }
+  else if (b.id === "jmUsoEleven") { try { situacao.elevenUso = await usoEleven(); redesenhar(); } catch (x) { avisar("ElevenLabs: " + x.message); } }
+  else if (b.id === "jmConferirMS") { avisar("Conferindo as vozes da Microsoft…"); const p = conferirVozesMS(true); redesenhar(); await p; redesenhar(); avisar(vozesMSFuncionando().length + " voz(es) masculina(s) da Microsoft funcionando."); }
   else if (b.id === "jmCopiarRegistro") { try { await navigator.clipboard.writeText(textoRegistro()); avisar("Registro copiado. Cole aqui no Claude para eu corrigir."); } catch (x) { avisar("Não consegui copiar."); } }
   else if (b.id === "jmLimparRegistro") { limparRegistro(); redesenhar(); avisar("Registro limpo."); }
   else if (b.dataset.jmUsar) { const u = b.dataset.jmUsar; mudarConfig(u.startsWith("ms:") ? { vozMs: u } : u.startsWith("google:") ? { vozGoogle: u } : u.startsWith("eleven:") ? { vozEleven: u } : {}); try { localStorage.setItem("agkVoz", "claude:" + b.dataset.jmUsar); } catch (x) {} try { (0, eval)('VOZ = "claude:' + b.dataset.jmUsar.replace(/[^\w:.-]/g, "") + '"'); } catch (x) {} redesenhar(); testarVoz(b.dataset.jmUsar, "Pronto, Adriano. Vou falar assim agora.").catch((x) => avisar("Essa voz falhou: " + x.message)); }
@@ -353,6 +412,15 @@ avisarQueAbriu().catch(() => {});
   try {
     // 1ª vez com as vozes novas: troca a Faber (robótica) pela Microsoft Antônio, se disponível
     if (!localStorage.getItem("jmMigrouVoz")) { localStorage.setItem("jmMigrouVoz", "1"); if (/piper:faber$/.test(localStorage.getItem("agkVoz") || "")) localStorage.removeItem("agkVoz"); }
+    // só vozes masculinas: se estava numa feminina, volta para a Antônio
+    const femininas = (() => { try { const l = JSON.parse(localStorage.getItem("jmListasVoz") || "{}"); return Object.values(l).flat().filter(ehFeminina).map((v) => v.id); } catch (x) { return []; } })();
+    const emUsoAgora = String(localStorage.getItem("agkVoz") || "").replace(/^claude:/, "");
+    if (/Thalita|Francisca/i.test(emUsoAgora) || femininas.includes(emUsoAgora)) localStorage.removeItem("agkVoz");
+    if (/Thalita|Francisca/i.test(config().vozMs || "")) mudarConfig({ vozMs: "ms:pt-BR-AntonioNeural" });
+    if (femininas.includes(config().vozGoogle)) mudarConfig({ vozGoogle: "" });
+    if (femininas.includes(config().vozEleven)) mudarConfig({ vozEleven: "" });
+    try { localStorage.setItem("jmListasVoz", JSON.stringify(situacao.listas)); } catch (x) {}
     if (!localStorage.getItem("agkVoz")) (0, eval)('VOZ = "claude:' + vozPadrao() + '"');
+    setTimeout(() => conferirVozesMS().then(redesenhar).catch(() => {}), 20000);
   } catch (e) {}
 })();

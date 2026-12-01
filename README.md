@@ -12,7 +12,8 @@ Mesmo Jarvis do painel (mesma tela, hologramas e agentes), agora como app própr
 - **Tela:** `src/painel.html` é a tela do painel, sem mudanças. O script `scripts/montar-www.mjs` liga o motor nela.
 - **Motor** (`src/motor/`): entrega as peças que o painel usava do Claude.ai:
   - `cerebro.js` — fala com a API do Claude (chave guardada no cofre do aparelho); faz o vai-e-volta das ferramentas.
-  - `voz.js` + `piper.js` — vozes do Brasil: Piper offline (Faber, Cadu, Jeff, Edresson), vozes do Google do Android, vozes do Windows; estilo Jarvis (grave, pausado, leve metálico); voz por link (para a voz treinada do Adriano).
+  - `voz.js` + `nuvem.js` + `piper.js` — só vozes masculinas do Brasil: Microsoft (grátis; o app confere quais respondem), Google Chirp e ElevenLabs (com chave), Piper offline (Faber) de reserva; estilo Jarvis; voz por link (para a voz treinada do Adriano).
+  - `gastos.js` — conta tokens do Claude e letras de voz por mês e mostra em Ajustes → Gastos (preços editáveis, teto com aviso).
   - `ouvir.js` — microfone: Android (Google), Chrome, Windows (Windows + H).
   - `cofre.js` — chaves criptografadas (Android Keystore / cofre do Windows).
   - `db.js` — dados no aparelho, no mesmo formato do painel (etapa 2: Supabase).

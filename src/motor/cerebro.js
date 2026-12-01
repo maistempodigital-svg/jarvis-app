@@ -6,6 +6,7 @@ import { ferramentasGoogle, ferramentasClientesGoogle } from "./google.js";
 import { ferramentasGoogleAds } from "./googleads.js";
 import { textoParaJarvis } from "./empresa.js";
 import { logado } from "./sincronia.js";
+import { contarClaude } from "./gastos.js";
 
 const API = "https://api.anthropic.com/v1/messages";
 /** Últimos tempos de resposta do Claude (para achar demora). window.JARVIS_TEMPOS no console. */
@@ -61,6 +62,7 @@ export async function sample(mensagens, opcoes = {}) {
     if (defs.length) corpo.tools = defs.map((d, i) => (i === defs.length - 1 ? { ...d, cache_control: { type: "ephemeral" } } : d));
     const t0 = Date.now();
     const r = await chamar(corpo, chave);
+    contarClaude(modelo, r.usage);
     try { tempos.push({ quando: new Date().toISOString(), modelo, volta, ms: Date.now() - t0, entrada: r.usage && r.usage.input_tokens, cache: r.usage && r.usage.cache_read_input_tokens }); if (tempos.length > 30) tempos.shift(); } catch (e) {}
     const partes = r.content || [];
     texto = partes.filter((p) => p.type === "text").map((p) => p.text).join("\n").trim();

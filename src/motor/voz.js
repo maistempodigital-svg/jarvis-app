@@ -3,7 +3,7 @@
 //     Microsoft (grátis) → Google (chave) → ElevenLabs (chave) → Piper (offline, sempre funciona).
 //  Cada falha vai para o Registro de erros e aparece um aviso curto.
 import { VOZES_PIPER, sintetizar, vozBaixada, baixarVoz, precarregar } from "./piper.js";
-import { VOZES_MS, disponivelMS, falarMicrosoft, falarGoogle, falarEleven } from "./nuvem.js";
+import { VOZES_MS, vozesMSFuncionando, disponivelMS, falarMicrosoft, falarGoogle, falarEleven } from "./nuvem.js";
 import { lerChave } from "./cofre.js";
 import { config } from "./config.js";
 import { registrar } from "./registro.js";
@@ -17,7 +17,7 @@ export function vozesExtras() { return (config().vozesExtras || []).map((v) => (
 export function todasPiper() { return [...VOZES_PIPER, ...vozesExtras()]; }
 
 /** Lista no formato do painel: [id-sem-prefixo, nome, legenda]. */
-export function listaParaPainel() { return [...(disponivelMS() ? VOZES_MS : []), ...todasPiper()].map((v) => [v.id, v.nome, v.sub]); }
+export function listaParaPainel() { return [...(disponivelMS() ? vozesMSFuncionando() : []), ...todasPiper()].map((v) => [v.id, v.nome, v.sub]); }
 
 /* ---------- efeito "estilo Jarvis" ---------- */
 let ctx = null;
@@ -113,7 +113,7 @@ async function falarNuvem(id, texto, minha) {
 async function ordemDeVozes(escolhida) {
   const c = config(), lista = [escolhida];
   if (c.revezar !== false) {
-    if (disponivelMS()) lista.push(c.vozMs || "ms:pt-BR-AntonioNeural");
+    if (disponivelMS()) { const ms = vozesMSFuncionando().map((v) => v.id); lista.push(ms.includes(c.vozMs) ? c.vozMs : "ms:pt-BR-AntonioNeural"); }
     if (c.vozGoogle && (await lerChave("google_tts"))) lista.push(c.vozGoogle);
     if (c.vozEleven && (await lerChave("elevenlabs"))) lista.push(c.vozEleven);
     lista.push("piper:faber");

@@ -1,9 +1,8 @@
 {
  "titulo": "Novidades",
  "itens": [
-  "Tudo da versão antiga foi removido: nada de fila, controle remoto ou tarefas antigas.",
-  "Atualização automática consertada: o app confere sozinho ao abrir, a cada 30 minutos e quando volta para a tela.",
-  "Clientes: as 20 páginas da Meta entram sozinhas, com ficha do negócio preenchida e anúncios ligados.",
-  "Alertas críticos sem som de alarme: o Jarvis fala o aviso."
+  "Voz: só vozes masculinas do Brasil. O app confere sozinho quais vozes da Microsoft funcionam e mostra só essas (Ajustes → Voz → Conferir as vozes de novo).",
+  "ElevenLabs pronta para teste: cole a chave em Ajustes → Voz, carregue as vozes e toque em ▶.",
+  "Nova área Gastos em Ajustes: quanto o Claude e as vozes gastaram no mês, em reais, com preços editáveis e teto com aviso."
  ]
 }
