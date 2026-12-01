@@ -2298,7 +2298,7 @@ async function zapStatus(forcar) {
   render();
 }
 function telaZap() {
-  const avisoAdr = `<div class="sec card"><b style="font-size:14px">📲 Seus avisos no WhatsApp</b><div class="pq" style="margin-top:4px">No fim de cada rodada (dom a qui 9h10 e 19h10, sexta 9h10 e 13h10, sábado 20h) e do ⚡ Fazer agora, o Jarvis manda <b>1 resumo</b> para o seu número <b>(11) 97164-8120</b>: o que foi publicado, o que espera aprovação e erros. Sem novidade, não manda. Nada de sexta 15h a sábado 20h.</div></div>`;
+  const avisoAdr = `<div class="sec card"><b style="font-size:14px">📲 Seus avisos no WhatsApp</b><div class="pq" style="margin-top:4px">O Jarvis manda para o seu número <b>(11) 97164-8120</b> as mensagens que você pedir aqui (para você encaminhar ao cliente). Ele nunca manda direto para clientes. Nada sai de sexta 15h a sábado 20h.</div></div>`;
   if (!ZAPCONTA) setTimeout(() => zapStatus(), 0);
   const c = ZAPCONTA && ZAPCONTA.conta, pl = ZAPCONTA && ZAPCONTA.plano;
   const usoH = pl && pl.messages_1h, usoD = pl && pl.messages_24h;
