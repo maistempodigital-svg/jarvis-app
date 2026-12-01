@@ -8,6 +8,9 @@ import { textoParaJarvis } from "./empresa.js";
 import { logado } from "./sincronia.js";
 
 const API = "https://api.anthropic.com/v1/messages";
+/** Últimos tempos de resposta do Claude (para achar demora). window.JARVIS_TEMPOS no console. */
+export const tempos = [];
+try { window.JARVIS_TEMPOS = tempos; } catch (e) {}
 
 function erro(code, message) { const e = new Error(message); e.code = code; return e; }
 
@@ -53,9 +56,12 @@ export async function sample(mensagens, opcoes = {}) {
   for (let volta = 0; volta < 10; volta++) {
     const corpo = { model: modelo, max_tokens: opcoes.maxTokens || 1500, messages: msgs };
     const sistema = [opcoes.system, opcoes.modelTier !== "quick" ? baseEmpresa : ""].filter(Boolean).join("\n\n");
-    if (sistema) corpo.system = sistema;
-    if (defs.length) corpo.tools = defs;
+    /* cache: o texto fixo (sistema + ferramentas) fica guardado no Claude por alguns minutos → resposta mais rápida e mais barata */
+    if (sistema) corpo.system = [{ type: "text", text: sistema, cache_control: { type: "ephemeral" } }];
+    if (defs.length) corpo.tools = defs.map((d, i) => (i === defs.length - 1 ? { ...d, cache_control: { type: "ephemeral" } } : d));
+    const t0 = Date.now();
     const r = await chamar(corpo, chave);
+    try { tempos.push({ quando: new Date().toISOString(), modelo, volta, ms: Date.now() - t0, entrada: r.usage && r.usage.input_tokens, cache: r.usage && r.usage.cache_read_input_tokens }); if (tempos.length > 30) tempos.shift(); } catch (e) {}
     const partes = r.content || [];
     texto = partes.filter((p) => p.type === "text").map((p) => p.text).join("\n").trim();
     const usos = partes.filter((p) => p.type === "tool_use");
