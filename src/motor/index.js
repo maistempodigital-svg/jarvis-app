@@ -11,6 +11,7 @@ import { mcp, arquivos } from "./conexoes.js";
 import { lerChave, salvarChave } from "./cofre.js";
 import { blocoTimeHTML } from "./time.js";
 import { lerBase, salvarBase, adicionarExtra, apagarExtra } from "./empresa.js";
+import { iniciarGoogleAds } from "./googleads.js";
 import { iniciarClientes } from "./clientes.js";
 import { saudeDoPerfil, buscarEmpresas, clientesGoogle, resumoCliente } from "./google.js";
 import { config, mudarConfig } from "./config.js";
@@ -322,7 +323,7 @@ window.JARVIS_MOTOR = { blocoTime: () => blocoTimeHTML({ claude: situacao.temCha
 
 /* ---------- ao abrir ---------- */
 window.addEventListener("jm-chaves", () => atualizarSituacao());
-try { banco.collection("empresas").onSnapshot(() => atualizarSituacao()); ouvirAvisosDaNuvem(banco); iniciarClientes(); } catch (e) {}
+try { banco.collection("empresas").onSnapshot(() => atualizarSituacao()); ouvirAvisosDaNuvem(banco); iniciarClientes(); iniciarGoogleAds(); } catch (e) {}
 // avisa o atualizador JÁ: se demorar (login/internet), o Android desfaz a atualização e volta para a versão velha
 avisarQueAbriu().catch(() => {});
 (async () => {

@@ -10,7 +10,7 @@ const URL_BUSCA = "https://places.googleapis.com/v1/places:searchText";
 const CAMPOS = [
   "places.id", "places.displayName", "places.formattedAddress", "places.googleMapsUri", "places.primaryTypeDisplayName",
   "places.businessStatus", "places.rating", "places.userRatingCount", "places.regularOpeningHours", "places.websiteUri",
-  "places.nationalPhoneNumber", "places.photos", "places.editorialSummary", "places.reviews",
+  "places.nationalPhoneNumber", "places.photos", "places.editorialSummary", "places.reviews", "places.location",
 ].join(",");
 
 async function postar(url, corpo, cabecalhos) {
@@ -61,7 +61,7 @@ export async function buscarEmpresas(texto, max = 5) {
 function resumir(p) {
   const horas = p.regularOpeningHours && p.regularOpeningHours.weekdayDescriptions;
   return {
-    nome: p.displayName && p.displayName.text, endereco: p.formattedAddress, link: p.googleMapsUri,
+    nome: p.displayName && p.displayName.text, endereco: p.formattedAddress, link: p.googleMapsUri, lat: p.location ? p.location.latitude : null, lng: p.location ? p.location.longitude : null,
     categoria: p.primaryTypeDisplayName && p.primaryTypeDisplayName.text, situacao: p.businessStatus,
     nota: p.rating ?? null, avaliacoes: p.userRatingCount ?? 0, site: p.websiteUri || null, telefone: p.nationalPhoneNumber || null,
     horarios: horas || null, fotos: (p.photos || []).length, descricao: (p.editorialSummary && p.editorialSummary.text) || null,

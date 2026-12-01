@@ -1448,7 +1448,7 @@ const contaIG = (cl) => (S.meta?.contas || []).find((x) => x.page_id === cl.page
 function servicos(cl) {
   const salvo = (S.servicos || {})[cl.id] || {};
   const g = gmbDe(cl);
-  return { google: salvo.google ?? !!(g && g.ativo), postagem: salvo.postagem ?? !!(cl.page && contaIG(cl)?.ig_user), anuncios: salvo.anuncios ?? cl.ads.length > 0 };
+  return { google: salvo.google ?? !!(g && g.ativo), postagem: salvo.postagem ?? !!(cl.page && contaIG(cl)?.ig_user), anuncios: salvo.anuncios ?? (cl.ads.length > 0 || (cl.gads || []).length > 0) };
 }
 async function mudarServico(id, svc, valor) {
   if (!S.db) { toast("Sem conexão com os dados."); return; }
@@ -1495,7 +1495,8 @@ function telaCli() {
     if (ig) S.redeConta = ig.page_id;
     corpo = !ig ? '<div class="vazio">Nenhum Instagram ligado a este cliente na sua chave da Meta.</div>' : (!sv.postagem ? servicoDesligado(cl, "postagem") : postagemConta(ig));
   } else if (S.svc === "anuncios") {
-    corpo = !cl.ads.length ? '<div class="vazio">Sem conta de anúncios da Meta cadastrada para este cliente.</div>' : (!sv.anuncios ? servicoDesligado(cl, "anuncios") : anunciosCliente(cl));
+    const gadsH = window.JARVIS_GADS ? window.JARVIS_GADS(cl) : "";
+    corpo = !cl.ads.length ? (gadsH || '<div class="vazio">Sem conta de anúncios (Meta ou Google) cadastrada para este cliente. Toque em Editar ligações.</div>') : (!sv.anuncios ? servicoDesligado(cl, "anuncios") : gadsH + anunciosCliente(cl));
   } else if (S.svc === "whatsapp") corpo = whatsCliente(cl);
   else if (S.svc === "negocio") corpo = fichaNegocio(cl);
   else if (S.svc === "crm") corpo = crmCliente(cl);
