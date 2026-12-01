@@ -1,6 +1,6 @@
 // CONECTOR "JARVIS AGK" PARA O CLAUDE (servidor MCP remoto).
 // O Adriano adiciona no Claude como conector personalizado: https://<projeto>.supabase.co/functions/v1/mcp
-// com o cabeçalho  Authorization: Bearer <MCP_TOKEN>  (ou ?k=<MCP_TOKEN> no endereço, se o Claude não aceitar cabeçalho).
+// com o cabeçalho  Authorization: Bearer <senha>  (ou ?k=<senha> no endereço). A senha fica na tabela segredos_servidor (nome "mcp").
 // Com ele, o Claude (conversas e rotinas) lê os pedidos do Jarvis, lê as fichas dos clientes e devolve o trabalho pronto
 // (vídeos, artes, textos) para o app, sempre para APROVAR. Nada aqui publica, ativa ou gasta.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -84,8 +84,10 @@ async function executar(nome: string, a: any) {
 
 /* ---------- protocolo MCP (HTTP) ---------- */
 const json = (d: unknown, s = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json", ...extra } });
-function tokenOk(req: Request) {
-  const esperado = Deno.env.get("MCP_TOKEN") || ""; if (esperado.length < 32) return false;
+let ESPERADO = "";
+async function tokenOk(req: Request) {
+  if (!ESPERADO) { const { data } = await sb.from("segredos_servidor").select("valor").eq("nome", "mcp").maybeSingle(); ESPERADO = data?.valor || ""; }
+  const esperado = ESPERADO; if (esperado.length < 32) return false;
   const url = new URL(req.url);
   const veio = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "") || url.searchParams.get("k") || "";
   if (veio.length !== esperado.length) return false;
@@ -107,7 +109,7 @@ async function responder(m: any) {
 Deno.serve(async (req) => {
   if (req.method === "GET") return new Response("Jarvis AGK · conector MCP (use POST)", { status: 405, headers: { Allow: "POST" } });
   if (req.method !== "POST") return new Response("", { status: 405 });
-  if (!tokenOk(req)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "não autorizado" } }, 401, { "WWW-Authenticate": "Bearer" });
+  if (!(await tokenOk(req))) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "não autorizado" } }, 401, { "WWW-Authenticate": "Bearer" });
   const { data: usados } = await sb.rpc("usar_limite", { p_dono: await dono(), p_nome: "mcp", p_max: 5000 });
   if (usados === -1) return json({ jsonrpc: "2.0", id: null, error: { code: -32002, message: "limite diário atingido" } }, 429);
   let corpo: any; try { corpo = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON inválido" } }, 400); }
