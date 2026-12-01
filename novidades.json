@@ -1,6 +1,7 @@
 {
  "titulo": "Novidades",
  "itens": [
+  "Atualização consertada: agora entra sozinha assim que o Jarvis termina de falar, sem precisar fechar o app.",
   "Chão 3D: o Jarvis agora boia sobre um chão em perspectiva que anda para frente, com sombras dele e dos agentes.",
   "Fundo: feixes de luz nascendo de trás do Jarvis (amarelo no escuro, preto no claro) e raios amarelos distantes, bem suaves.",
   "Botão Procurar atualização no topo dos Ajustes, no celular, no computador e no link."

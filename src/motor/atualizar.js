@@ -36,6 +36,23 @@ export async function apresentarNovidades() {
   }, 3500);
 }
 
+/* O app quase nunca é fechado de verdade (fica em segundo plano no celular e perto do relógio no PC).
+   Por isso a atualização não espera "reabrir": aplica assim que o Jarvis estiver livre (sem ouvir, pensar ou falar). */
+let pendente = null;
+function aplicarQuandoLivre(versao, anunciar, aplicar) {
+  if (pendente) clearInterval(pendente.timer);
+  pendente = { versao, livre: 0 };
+  const tentar = async () => {
+    if (ocupado() || document.visibilityState === "hidden" && !ehPC()) { pendente.livre = 0; return; }
+    if (++pendente.livre < 2) return; // livre por uns segundos seguidos
+    clearInterval(pendente.timer);
+    try { if (document.visibilityState === "visible") await anunciar(); await aplicar(); } catch (e) { pendente = null; }
+  };
+  pendente.timer = setInterval(tentar, 3000); tentar();
+  // voltou para a tela com atualização esperando: tenta na hora
+  document.addEventListener("visibilitychange", () => { if (pendente && document.visibilityState === "visible") tentar(); });
+}
+
 /** Procura versão nova. Devolve { nova: false } ou { nova: true, versao, aplicada }. */
 export async function procurarAtualizacao(aviso) {
   const url = config().urlAtualizacao;
@@ -52,17 +69,16 @@ export async function procurarAtualizacao(aviso) {
     try { const f = (0, eval)("falar"); if (typeof f === "function") f(fala); } catch (e) {}
     setTimeout(ok, 7000);
   });
+  if (pendente && pendente.versao === m.versao) return { nova: true, versao: m.versao, aplicada: "assim que o Jarvis terminar de falar" };
   if (ehAndroid() && m.zip) {
     const b = await CapacitorUpdater.download({ url: m.zip, version: m.versao });
-    if (ocupado()) { await CapacitorUpdater.next({ id: b.id }); aviso && aviso(`Atualização ${m.versao} pronta: entra quando você reabrir o app.`); return { nova: true, versao: m.versao, aplicada: "ao reabrir" }; }
-    await anunciar();
-    await CapacitorUpdater.set({ id: b.id }); // recarrega já com a versão nova
+    await CapacitorUpdater.next({ id: b.id }); // garante que entra na próxima abertura, mesmo se algo interromper
+    aplicarQuandoLivre(m.versao, anunciar, () => CapacitorUpdater.set({ id: b.id }));
     return { nova: true, versao: m.versao, aplicada: "agora" };
   }
   if (ehPC() && m.zip) {
     await window.jarvisPC.atualizarTelas(m.zip, m.versao);
-    if (!ocupado()) { await anunciar(); location.reload(); }
-    else aviso && aviso(`Atualização ${m.versao} pronta: entra quando você reabrir o programa.`);
+    aplicarQuandoLivre(m.versao, anunciar, () => location.reload());
     return { nova: true, versao: m.versao, aplicada: "agora" };
   }
   return { nova: true, versao: m.versao, aplicada: "o link já abre sempre a versão nova" };
