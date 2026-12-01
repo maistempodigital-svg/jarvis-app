@@ -1195,6 +1195,7 @@ function desenhar(ctx, W, H, t, amp, simples) {
     esferaEnergia(ctx, c, c, R, t, amp, esc2, 22, 0.7); return;
   }
   const L = LAY = layout(W, H), R = L.R * (1 + 0.18 * amp);
+  chao3D(ctx, W, H, L, t, esc2);
   linhasEquipe(ctx, { ...L, R }, t, esc2, cor);
   esferaEnergia(ctx, L.cx, L.cy, R * 1.12, t * 0.45, amp, esc2, 64, 0); /* mais lento, no ritmo dos agentes */
 
@@ -1204,6 +1205,76 @@ function desenhar(ctx, W, H, t, amp, simples) {
   { const st = statusTxt(), w = ctx.measureText(st).width + 28; ctx.fillStyle = esc2 ? "rgba(11,15,20,.88)" : "rgba(243,246,249,.9)"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(L.cx - w / 2, L.sy - 11, w, 22, 11); else ctx.rect(L.cx - w / 2, L.sy - 11, w, 22); ctx.fill(); ctx.strokeStyle = cor(0.35); ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = esc2 ? "#FF4A5E" : "#C8102E"; ctx.fillText(st, L.cx + 2, L.sy + 1); }
   try { ctx.letterSpacing = "0px"; } catch (e) {}
   AGS.forEach((g, i) => miniJarvis(ctx, L, i, t, esc2, cor));
+}
+/* parede do fundo: feixes de luz amarela (cor da AGK) bem suaves e, de vez em quando, um raio amarelo distante */
+const PAREDE = { prox: 0, ate: 0, pts: null };
+function paredeAGK(ctx, W, hy, cx, t, esc2, cy) {
+  /* escuro: amarelo da AGK · claro: preto (o amarelo some no branco) */
+  const am = esc2 ? [255, 194, 26] : [12, 12, 14], A = (a) => `rgba(${am[0]},${am[1]},${am[2]},${a})`, k = esc2 ? 2 : 2.2;
+  // feixes que nascem de trás do Jarvis e tomam toda a parte de cima da tela, girando bem devagar
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, hy); ctx.clip();
+  const comp = Math.hypot(W, hy) * 1.05, n = 12, giro = t * 0.025;
+  for (let i = 0; i < n; i++) {
+    const ang = -Math.PI - 0.15 + (i + 0.5) * ((Math.PI + 0.3) / n) + Math.sin(t * 0.16 + i * 1.7) * 0.05 + giro % 0.3 - 0.15;
+    const larg = 0.045 + 0.025 * Math.sin(t * 0.3 + i * 2.3), alfa = (0.03 + 0.022 * Math.sin(t * 0.45 + i * 2.1)) * k;
+    const x1 = cx + Math.cos(ang - larg) * comp, y1 = cy + Math.sin(ang - larg) * comp, x2 = cx + Math.cos(ang + larg) * comp, y2 = cy + Math.sin(ang + larg) * comp;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, comp); g.addColorStop(0, A(alfa * 1.4)); g.addColorStop(0.35, A(alfa)); g.addColorStop(1, A(0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
+  }
+  // brilho de onde os feixes nascem (atrás da esfera)
+  const nasc = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W, hy) * 0.55); nasc.addColorStop(0, A((0.05 * k).toFixed(3))); nasc.addColorStop(1, A(0));
+  ctx.fillStyle = nasc; ctx.fillRect(0, 0, W, hy); ctx.restore();
+  // raio amarelo distante, rápido e fraquinho, a cada 5 a 11 segundos
+  const ms = t * 1000;
+  if (ms > PAREDE.prox) {
+    const lado = Math.random() < 0.5 ? 0.15 + Math.random() * 0.25 : 0.6 + Math.random() * 0.25, x0 = W * lado, topo = hy * (0.08 + Math.random() * 0.2), base = hy * (0.55 + Math.random() * 0.3);
+    const pts = [[x0, topo]]; let x = x0; for (let y = topo; y < base; y += 10 + Math.random() * 14) { x += (Math.random() - 0.5) * 22; pts.push([x, y]); }
+    PAREDE.pts = pts; PAREDE.ate = ms + 260; PAREDE.prox = ms + 5000 + Math.random() * 6000;
+  }
+  if (PAREDE.pts && ms < PAREDE.ate) {
+    const v = (PAREDE.ate - ms) / 260, pisca = Math.random() < 0.7 ? 1 : 0.4, a = Math.min(0.75, 0.2 * v * pisca * k);
+    ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.strokeStyle = A((a * 0.5).toFixed(3)); ctx.lineWidth = 5; ctx.beginPath(); PAREDE.pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+    ctx.strokeStyle = A(a.toFixed(3)); ctx.lineWidth = 1.2; ctx.stroke();
+    const [fx, fy] = PAREDE.pts[0], cl = ctx.createRadialGradient(fx, fy, 0, fx, fy, 90); cl.addColorStop(0, A((a * 0.35).toFixed(3))); cl.addColorStop(1, A(0));
+    ctx.fillStyle = cl; ctx.fillRect(fx - 90, fy - 90, 180, 180); ctx.restore();
+  }
+}
+/* chão 3D: grade em perspectiva que anda para frente, horizonte brilhando e sombras do Jarvis e dos agentes no chão */
+function chao3D(ctx, W, H, L, t, esc2) {
+  const hy = Math.min(L.cy + L.R * 0.95, H * 0.62), cx = L.cx, fundo = H - hy; if (fundo < 40) return;
+  const c = esc2 ? [255, 60, 80] : [200, 16, 46], forca = esc2 ? 0.42 : 0.22, rgba = (a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  ctx.save(); ctx.globalCompositeOperation = esc2 ? "lighter" : "source-over";
+  paredeAGK(ctx, W, hy, cx, t, esc2, L.cy);
+  // brilho do chão perto do horizonte
+  const bg = ctx.createLinearGradient(0, hy, 0, H); bg.addColorStop(0, rgba(esc2 ? 0.16 : 0.08)); bg.addColorStop(0.35, rgba(esc2 ? 0.05 : 0.025)); bg.addColorStop(1, rgba(0));
+  ctx.fillStyle = bg; ctx.fillRect(0, hy, W, fundo);
+  // linhas que fogem para o horizonte
+  const larg = Math.max(W, 700), passoLonge = larg / 46, passoPerto = passoLonge * 9, n = Math.ceil(W / 2 / passoLonge) + 2;
+  ctx.lineWidth = 1;
+  for (let k = -n; k <= n; k++) {
+    const g = ctx.createLinearGradient(0, hy, 0, H); g.addColorStop(0, rgba(0)); g.addColorStop(0.25, rgba(forca * 0.55)); g.addColorStop(1, rgba(forca * 0.8));
+    ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(cx + k * passoLonge, hy); ctx.lineTo(cx + k * passoPerto, H + passoPerto * 0.1); ctx.stroke();
+  }
+  // linhas de profundidade andando para frente
+  const vel = 0.35, desl = (t * vel) % 1;
+  for (let i = 0; i < 26; i++) {
+    const z = i + 1 - desl; if (z <= 0.15) continue;
+    const y = hy + fundo * (0.9 / z); if (y > H || y < hy) continue;
+    const q = (y - hy) / fundo, a = forca * Math.min(1, q * 2.2) * (1 - q * 0.25);
+    ctx.strokeStyle = rgba(a.toFixed(3)); ctx.lineWidth = 0.6 + q * 1.4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  // horizonte
+  const hz = ctx.createLinearGradient(0, 0, W, 0); hz.addColorStop(0, rgba(0)); hz.addColorStop(0.5, rgba(esc2 ? 0.9 : 0.5)); hz.addColorStop(1, rgba(0));
+  ctx.fillStyle = hz; ctx.fillRect(0, hy - 1, W, 2);
+  ctx.save(); ctx.translate(cx, hy); ctx.scale(1, 0.12); const hb = ctx.createRadialGradient(0, 0, 0, 0, 0, W * 0.5); hb.addColorStop(0, rgba(esc2 ? 0.3 : 0.14)); hb.addColorStop(1, rgba(0));
+  ctx.fillStyle = hb; ctx.beginPath(); ctx.arc(0, 0, W * 0.5, 0, 6.283); ctx.fill(); ctx.restore();
+  // sombras no chão (dão a sensação de que estão boiando)
+  const sombra = (x, y, rx, ry, a) => { ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx); const s = ctx.createRadialGradient(0, 0, 0, 0, 0, rx); s.addColorStop(0, rgba(a)); s.addColorStop(1, rgba(0)); ctx.fillStyle = s; ctx.beginPath(); ctx.arc(0, 0, rx, 0, 6.283); ctx.fill(); ctx.restore(); };
+  const resp = 0.85 + 0.15 * Math.sin(t * 1.2);
+  sombra(cx, hy + fundo * 0.07, L.R * 1.25 * resp, L.R * 0.22 * resp, esc2 ? 0.45 : 0.22);
+  L.pos.forEach(([x, y]) => sombra(x, y + L.nr * 1.38, L.nr * 1.3, L.nr * 0.26, esc2 ? 0.4 : 0.2));
+  ctx.restore();
 }
 function prepararCanvas(cv, W, H) { H = H || W; const dpr = Math.min(window.devicePixelRatio || 1, 1.5); cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return ctx; }
 function iniciarOrb() {

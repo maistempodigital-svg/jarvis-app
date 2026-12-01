@@ -1,8 +1,8 @@
 {
  "titulo": "Novidades",
  "itens": [
-  "Voz: só vozes masculinas do Brasil. O app confere sozinho quais vozes da Microsoft funcionam e mostra só essas (Ajustes → Voz → Conferir as vozes de novo).",
-  "ElevenLabs pronta para teste: cole a chave em Ajustes → Voz, carregue as vozes e toque em ▶.",
-  "Nova área Gastos em Ajustes: quanto o Claude e as vozes gastaram no mês, em reais, com preços editáveis e teto com aviso."
+  "Chão 3D: o Jarvis agora boia sobre um chão em perspectiva que anda para frente, com sombras dele e dos agentes.",
+  "Fundo: feixes de luz nascendo de trás do Jarvis (amarelo no escuro, preto no claro) e raios amarelos distantes, bem suaves.",
+  "Botão Procurar atualização no topo dos Ajustes, no celular, no computador e no link."
  ]
 }
