@@ -18,7 +18,7 @@ import "./arquivos.js";
 import { iniciarClientes } from "./clientes.js";
 import { saudeDoPerfil, buscarEmpresas, clientesGoogle, resumoCliente } from "./google.js";
 import { config, mudarConfig } from "./config.js";
-import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades } from "./atualizar.js";
+import { VERSAO, avisarQueAbriu, procurarAtualizacao, apresentarNovidades, recarregarLink } from "./atualizar.js";
 import { nomePlataforma, ehAndroid } from "./plataforma.js";
 import { iniciarSincronia, entrar, criarConta, esqueciSenha, sair, logado, emailLogado, registrarNaNuvem } from "./sincronia.js";
 import { aplicarDaNuvem, db as banco } from "./db.js";
@@ -183,6 +183,7 @@ function blocoAjustes() {
   const linhaPerm = (tipo, nome, expl) => `<div class="card jm-linha"><div style="flex:1"><b>${nome}</b><div class="pq">${expl}</div></div>${P && P[tipo] ? '<span class="jm-ok">liberado ✓</span>' : `<button class="btn pri" data-jm-liberar="${tipo}">Liberar</button>`}</div>`;
   const hora = (id, v) => `<input type="time" id="${id}" value="${esc(v)}" style="max-width:120px">`;
   return `<div class="rot">Motor do Jarvis · ${esc(nomePlataforma())} · versão ${esc(VERSAO)}</div>
+  <div class="sec card jm-linha"><div style="flex:1"><b>Atualização</b><div class="pq">Versão ${esc(VERSAO)} · ${esc(nomePlataforma())} · também confere sozinho ao abrir e a cada 30 min</div></div><button class="btn pri" id="jmProcurar">Procurar atualização</button></div>
   <div class="sec card jm-caixa"><b>Conta na nuvem</b> ${logado() ? `<span class="jm-ok">conectado ✓</span><div class="pq">${esc(emailLogado())} · dados iguais em todos os aparelhos</div><button class="btn" data-jm-sair>Sair desta conta</button>` : `<span class="jm-falta">não conectado</span><div class="pq">Entre para sincronizar celular, computador e link.</div><button class="btn pri" data-jm-entrar>Entrar</button>`}</div>
   <div class="sec card jm-caixa"><b>Sobre a AGK</b> <span class="jm-ok">o Jarvis lê isso sempre</span>
     <div class="pq">O que a sua empresa faz. Edite à vontade e toque em Salvar.</div>
@@ -250,7 +251,7 @@ function blocoAjustes() {
   <div class="rot">Ajuda</div>
   <div class="sec card jm-caixa"><button class="btn pri" id="jmTour">Fazer o tour com o Jarvis</button>
     <label class="jm-chave"><input type="checkbox" data-jm-cfg="tourFalado" ${c.tourFalado !== false ? "checked" : ""}> <span>O Jarvis <b>fala</b> o tour (não gasta crédito)</span></label></div>
-  <div class="sec card jm-caixa"><div class="pq">Atualizações chegam sozinhas ao abrir o app.</div><button class="btn" id="jmProcurar">Procurar atualização agora</button></div>`;
+`;
 }
 
 async function baixarComProgresso(v) {
@@ -342,7 +343,9 @@ document.addEventListener("click", async (e) => {
   else if (b.id === "jmTour") { try { (0, eval)("tour")(0); } catch (x) {} }
   else if (b.id === "jmOuvirJarvis") { falar("Olá, Adriano. Eu sou o Jarvis. Todos os sistemas estão funcionando. Pra começar, é só me chamar.", { voice: vozAtual() }).catch(() => {}); }
   else if (b.id === "jmProcurar") {
-    const r = await procurarAtualizacao(avisar); if (!r.nova) avisar(r.motivo ? "Sem atualização: " + r.motivo : "Você já está na versão mais nova.");
+    if (!ehAndroid() && !(window.jarvisPC && window.jarvisPC.ehPC)) { await recarregarLink(avisar); return; }
+    avisar("Procurando atualização…");
+    const r = await procurarAtualizacao(avisar); if (!r.nova) avisar(r.motivo ? "Sem atualização: " + r.motivo : "Você já está na versão mais nova (" + VERSAO + ").");
   }
 });
 document.addEventListener("change", (e) => {

@@ -41,6 +41,7 @@ export async function procurarAtualizacao(aviso) {
   const url = config().urlAtualizacao;
   if (!url) return { nova: false, motivo: "endereço de atualização ainda não configurado (etapa 2)" };
   let m;
+  if (!ehAndroid() && !ehPC()) return { nova: false, link: true };
   try { m = await lerManifesto(url); }
   catch (e) { return { nova: false, motivo: "sem internet" }; }
   if (!m || !m.versao || !maior(m.versao, VERSAO)) return { nova: false };
@@ -65,4 +66,13 @@ export async function procurarAtualizacao(aviso) {
     return { nova: true, versao: m.versao, aplicada: "agora" };
   }
   return { nova: true, versao: m.versao, aplicada: "o link já abre sempre a versão nova" };
+}
+
+/** No link (navegador): limpa o que o navegador guardou e recarrega a página com a versão mais nova. */
+export async function recarregarLink(aviso) {
+  aviso && aviso("Buscando a versão mais nova do link…");
+  try { if (window.caches) for (const k of await caches.keys()) if (!/vozes/.test(k)) await caches.delete(k); } catch (e) {}
+  try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.update(); } catch (e) {}
+  const u = new URL(location.href); u.searchParams.set("v", Date.now().toString(36));
+  setTimeout(() => location.replace(u.toString()), 600);
 }
