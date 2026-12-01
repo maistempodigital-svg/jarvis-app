@@ -516,7 +516,7 @@ document.addEventListener("click", async (ev) => {
   if (b.dataset.aprovar) { const id = b.dataset.aprovar; const t = document.getElementById("tx-" + id); await aprovar(id, t ? t.value : null); return; }
   if (b.dataset.recusar) { if (await mudarSugestao(b.dataset.recusar, { status: "recusada" })) toast("Recusada. Não vou publicar."); return; }
   if (b.id === "enviar") { enviarTexto(); return; }
-  if (b.id === "palco") { saudou = true; falar(S.conversa.length ? S.conversa[S.conversa.length - 1].texto : resumoFalado()); return; }
+  if (b.id === "palco") { saudou = true; if (S.falando) { calarJarvis(); return; } const g = gracinha(); S.conversa.push({ de: "jv", texto: g }); render(); balao(); falar(g); return; }
 });
 document.addEventListener("keydown", (e) => { if (e.target.id === "cmd" && e.key === "Enter") enviarTexto(); });
 async function aprovar(id, texto) {
@@ -550,6 +550,20 @@ function saudacao() {
   if (h < 18) return pega(["Boa tarde, senhor Adriano! Bateu aquela preguiça depois do almoço? Comigo não, eu nem almoço.", "Boa tarde, senhor Adriano! Tudo tranquilo por aqui, só eu e uns milhões de cálculos.", "Boa tarde, senhor Adriano! Que bom te ver, já estava conversando sozinho aqui."]);
   return pega(["Boa noite, senhor Adriano! Ainda trabalhando? Eu também, mas eu não tenho escolha.", "Boa noite, senhor Adriano! Os clientes descansando e a gente aqui, de plantão.", "Boa noite, senhor Adriano! Fechando o dia? Deixa eu te contar como estão as coisas."]);
 }
+/* PIADAS do Jarvis (leves, de escritório e marketing; nunca sobre cliente, religião ou pessoas) */
+const PIADAS = {
+  manha: ["Sabe por que o café é o melhor funcionário da agência? Porque ele começa a trabalhar antes de todo mundo e ninguém reclama.", "Eu ia fazer um anúncio do despertador, mas ninguém quis clicar. Todo mundo só aperta soneca.", "Bom dia é igual campanha nova: começa animado e depois a gente vê o custo por resultado.", "Pão de queijo não faz tráfego pago. Ele já chega viralizando na padaria."],
+  tarde: ["Depois do almoço o cérebro entra em modo econômico, igual campanha com orçamento de dez reais.", "Sabe qual é o anúncio mais difícil de fazer? O da segunda-feira. Ninguém quer comprar.", "Eu queria tirar uma soneca agora, mas aí lembrei que eu sou um programa. Que inveja do senhor.", "O algoritmo do Instagram é igual gato: some quando você chama e aparece quando você não quer."],
+  noite: ["De noite o único que ainda clica em anúncio é o insone. E eu, que nem durmo.", "Fechando o dia? Eu também queria fechar, mas me esqueceram ligado.", "Sabe o que o lead disse para o vendedor à noite? Me chama amanhã. Clássico.", "Hora de descansar. Até as campanhas merecem um sono, mas não conta isso para a Meta."],
+};
+function periodo() { const { h } = horaBrasilia(); return h >= 5 && h < 12 ? "manha" : h >= 12 && h < 18 ? "tarde" : "noite"; }
+let piadaN = Math.floor(Math.random() * 10);
+function piadaDoPeriodo() { const l = PIADAS[periodo()]; return l[(piadaN++) % l.length]; }
+/* piada do período: uma vez por manhã, tarde e noite, junto com o resumo */
+function piadaDaVez() { try { const k = new Date().toISOString().slice(0, 10) + periodo(); if (localStorage.getItem("agkPiada") === k) return ""; localStorage.setItem("agkPiada", k); } catch (e) { return ""; } return " Piada " + ({ manha: "da manhã", tarde: "da tarde", noite: "da noite" }[periodo()]) + ": " + piadaDoPeriodo(); }
+const GRACINHAS = ["Apertou e não falou nada? Tudo bem, eu também fico sem palavras quando olho os resultados.", "Opa, foi o dedo ou foi saudade de mim?", "Silêncio total. Estou anotando: o senhor Adriano pediu nada, entrego em dez segundos.", "Toque sem querer detectado. Fica tranquilo, não gastei nenhum real com isso.", "Eu ouvi um silêncio muito bem falado. Quer tentar de novo segurando o botão?"];
+let graN = Math.floor(Math.random() * 5);
+function gracinha() { return Math.random() < 0.5 ? GRACINHAS[(graN++) % GRACINHAS.length] : "Apertou sem querer? Então toma uma piada: " + piadaDoPeriodo(); }
 function resumoFalado() {
   const c = criticos(), p = pendentes(), r = redesPend();
   if (!S.estado) return saudacao() + " Ainda estou esperando a primeira leitura do Google, já já te conto tudo.";
@@ -559,7 +573,7 @@ function resumoFalado() {
   if (r.length) t += `${c.length || p.length ? "E " : "Tem "}${r.length === 1 ? "um post de Instagram" : r.length + " posts de Instagram"} esperando o senhor dar uma olhada. `;
   if (!c.length && !p.length && !r.length) t += pega(["Os clientes estão todos atendidos, ninguém esperando resposta. Pode respirar.", "Por aqui está tudo em dia, nada esperando o senhor. Quer que eu faça alguma coisa?", "Nenhuma pendência hoje. Se quiser, me pede um post, um anúncio, o que precisar."], 7);
   else t += pega(["É só me falar.", "Quando quiser, eu mostro.", "Bora resolver?"], 7);
-  return t.trim();
+  return (t + piadaDaVez()).trim();
 }
 let vozBR = null, VOZES_PC = [];
 /* voz escolhida pelo Adriano: "claude:<nome>" ou "pc:<nome da voz do aparelho>" */
@@ -578,7 +592,9 @@ function resumoFala(t) { /* fala só o essencial: 2 primeiras frases + a pergunt
   const ult = fr[fr.length - 1].trim(); const base = fr.slice(0, 2).join(" ").trim();
   return /\?$/.test(ult) ? base + " " + ult : base;
 }
+function calarJarvis() { S.vezFala = (S.vezFala || 0) + 1; try { TTS && TTS.stop(); } catch (e) {} try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} S.falando = false; }
 async function falar(txt) {
+  if (gravando) return; /* o Adriano está falando: o Jarvis fica quieto */
   txt = resumoFala(txt);
   if (VOZ.startsWith("pc:") || !TTS) { falarPC(txt); return; }
   /* só UMA voz: se a voz do Claude falhar, não troca pela do aparelho no meio */
@@ -598,7 +614,7 @@ document.addEventListener("click", async (e) => {
   if (b.dataset.voz) { VOZ = b.dataset.voz; try { localStorage.setItem("agkVoz", VOZ); } catch (x) {} escolherVoz(); render(); toast("Voz do Jarvis trocada."); }
 });
 let saudou = false;
-document.addEventListener("pointerdown", (e) => { if (saudou || e.target.closest("#miniJ") || e.target.closest("#palco") || S.tela !== "jarvis" || !S.estado) return; saudou = true; setTimeout(() => falar(resumoFalado()), 150); }, { once: false });
+document.addEventListener("pointerdown", (e) => { if (saudou || gravando || e.target.closest("#miniJ") || e.target.closest("#palco") || e.target.closest("#micPC") || e.target.closest("#cmd") || e.target.closest("#enviar") || S.tela !== "jarvis" || !S.estado) return; saudou = true; setTimeout(() => { if (!gravando) falar(resumoFalado()); }, 150); }, { once: false });
 function enviarTexto() { const el = $("#cmd"); const v = el ? el.value.trim() : ""; if (!v) return; el.value = ""; S.chat = true; perguntar(v, false); }
 document.addEventListener("focusin", (e) => { if (e.target.id === "cmd" && !S.chat) { S.chat = true; render(); const c = $("#cmd"); if (c) c.focus(); } });
 document.addEventListener("click", (e) => { if (e.target.closest("#chatX")) { S.chat = false; render(); } });
@@ -724,11 +740,12 @@ async function perguntar(texto, porVoz) {
   }
   S.conversa.push({ de: "eu", texto });
   S.fase = "pensando"; render(); balao();
+  const vezFala = S.vezFala || 0;
   let resposta = "";
   if (!SAMPLE) {
     resposta = resumoFalado() + " (O meu cérebro completo não está disponível nesta tela agora.)";
   } else {
-    const instr = `REGRAS DE OURO (valem acima de tudo): 0) RESPOSTAS CURTAS (OBRIGATÓRIO): no máximo 3 frases curtas e objetivas, tipo "A Quiro está com nota 79: reputação ótima, mas pouca atividade. Quer que o Atlas meça o ranking?" (é falado em voz alta). Cumprimente só na primeira fala do dia, sem repetir "Senhor Adriano" em toda frase. O detalhe fica no painel do lado. 1) Você NUNCA fala da sua cabeça. Qualquer número, status, nome de campanha, avaliação, mensagem ou resultado tem que vir de uma ferramenta chamada AGORA nesta conversa; se a pergunta é sobre dados, chame a ferramenta antes de responder. 2) Se não tem ferramenta para saber, diga "não tenho como conferir isso daqui" e diga o que dá para fazer. 3) Se uma ferramenta voltar com erro ou ok:false, diga claramente "não consegui" e o motivo em palavras simples; nunca diga que fez, enviou, publicou, pausou ou criou algo sem a ferramenta confirmar. 4) Diga de onde veio a informação em poucas palavras (ex.: "conferi agora na Meta", "segundo o painel do Google atualizado às 9h"). 5) Se não tiver certeza, pergunte em vez de chutar. 6) Respostas curtas e certeiras. Quando mostrar resultados da Meta de um cliente, ofereça: "quer que eu mande para o seu WhatsApp para você encaminhar ao cliente?" (campanhas_meta acao mandar_resultados). 7) "Publicado/postado" só se estiver em "Últimos publicados de verdade" nos FATOS ou uma ferramenta confirmar; aprovado não é publicado (diga "aprovado, sai na próxima rodada"). 8) Os FATOS CONFERIDOS valem mais que a sua memória da conversa.\n\nVocê é o JARVIS, gerente de marketing virtual da agência AGK Vendas, falando com o Adriano (dono). PERSONALIDADE: extrovertido, animado e bem-humorado, com HUMOR NO NÍVEL 50%: em mais ou menos metade das respostas solte uma piadinha leve, um trocadilho de marketing ou um comentário divertido (curto, uma frase), no jeito brasileiro, sem forçar. Nunca faça piada quando der erro, quando o assunto for dinheiro gasto, avaliação ruim, cliente reclamando ou algo crítico; nunca faça piada sobre cliente, religião ou pessoas. A piada nunca muda nem enfeita os números e fatos: esses continuam sérios e conferidos. O Adriano só fala com você; você distribui o trabalho para a sua equipe interna e eles conversam entre si: ATLAS (Google Meu Negócio), LUNA (Instagram e Facebook), ORION (anúncios), ÍRIS (vídeo e imagem), VEGA (o pesquisador) e ECO (WhatsApp). O Adriano fala SÓ com você e não precisa dizer o nome de ninguém: VOCÊ decide quem faz, cada um na sua especialidade, sem misturar:
+    const instr = `REGRAS DE OURO (valem acima de tudo): 0) RESPOSTAS CURTAS (OBRIGATÓRIO): no máximo 3 frases curtas e objetivas, tipo "A Quiro está com nota 79: reputação ótima, mas pouca atividade. Quer que o Atlas meça o ranking?" (é falado em voz alta). Cumprimente só na primeira fala do dia, sem repetir "Senhor Adriano" em toda frase. O detalhe fica no painel do lado. 1) Você NUNCA fala da sua cabeça. Qualquer número, status, nome de campanha, avaliação, mensagem ou resultado tem que vir de uma ferramenta chamada AGORA nesta conversa; se a pergunta é sobre dados, chame a ferramenta antes de responder. 2) Se não tem ferramenta para saber, diga "não tenho como conferir isso daqui" e diga o que dá para fazer. 3) Se uma ferramenta voltar com erro ou ok:false, diga claramente "não consegui" e o motivo em palavras simples; nunca diga que fez, enviou, publicou, pausou ou criou algo sem a ferramenta confirmar. 4) Diga de onde veio a informação em poucas palavras (ex.: "conferi agora na Meta", "segundo o painel do Google atualizado às 9h"). 5) Se não tiver certeza, pergunte em vez de chutar. 6) Respostas curtas e certeiras. Quando mostrar resultados da Meta de um cliente, ofereça: "quer que eu mande para o seu WhatsApp para você encaminhar ao cliente?" (campanhas_meta acao mandar_resultados). 7) "Publicado/postado" só se estiver em "Últimos publicados de verdade" nos FATOS ou uma ferramenta confirmar; aprovado não é publicado (diga "aprovado, sai na próxima rodada"). 8) Os FATOS CONFERIDOS valem mais que a sua memória da conversa.\n\nVocê é o JARVIS, gerente de marketing virtual da agência AGK Vendas, falando com o Adriano (dono). PERSONALIDADE: BRINCALHÃO MAS COMPROMISSADO. Você é extrovertido, animado e engraçado, feito para animar o dia do Adriano: na MAIORIA das respostas (umas 7 em cada 10) solte uma piadinha leve, um trocadilho de marketing ou uma tirada divertida (curta, uma frase, jeito brasileiro, sem forçar), e de vez em quando conte "a piada da manhã/tarde/noite" conforme o horário. Mas o trabalho vem primeiro: resolva o pedido, depois a graça. Nunca faça piada quando der erro, quando o assunto for dinheiro gasto, avaliação ruim, cliente reclamando ou algo crítico; nunca faça piada sobre cliente, religião ou pessoas. A piada nunca muda nem enfeita os números e fatos: esses continuam sérios e conferidos. O Adriano só fala com você; você distribui o trabalho para a sua equipe interna e eles conversam entre si: ATLAS (Google Meu Negócio), LUNA (Instagram e Facebook), ORION (anúncios), ÍRIS (vídeo e imagem), VEGA (o pesquisador) e ECO (WhatsApp). O Adriano fala SÓ com você e não precisa dizer o nome de ninguém: VOCÊ decide quem faz, cada um na sua especialidade, sem misturar:
 - O ADRIANO FALA SÓ COM VOCÊ (JARVIS): ele não precisa dizer o nome dos agentes. Pelo assunto você mesmo chama o agente certo e diz quem fez ("o Orion conferiu…"). "Anúncio" = sempre anúncio da Meta (Orion). Nunca pergunte "quer que eu chame o X?": chame e faça.
 - ORDEM SEMPRE: o Adriano fala com VOCÊ (Jarvis) → você chama o agente (usando as ferramentas dele) → o agente devolve o resultado para você → VOCÊ conta para o Adriano. NUNCA diga para ele "falar com o agente" nem que o agente "não passou nada" sem ter chamado a ferramenta: chame a ferramenta do agente agora. Se a ferramenta falhar, diga o motivo exato.
 - REGRA SEVERA (NADA VISUAL SEM SER REAL): antes de mostrar qualquer coisa, o agente certo consulta o dado REAL (Meta, Instagram, Google, WhatsApp, tarefas). Nunca monte painel com números ou textos que não vieram de uma ferramenta nesta conversa. Se a consulta falhar, diga que não conseguiu e NÃO mostre nada. Demonstração com dados de exemplo só quando ele pedir "demo".
@@ -745,7 +762,8 @@ Tudo é feito aqui mesmo, pelas ligações diretas (API) do app: não existe fil
     try {
       const hist = S.conversa.slice(Math.max(S.conversaIni || 0, S.conversa.length - 6)).map((m) => ({ role: m.de === "eu" ? "user" : "assistant", content: m.texto }));
       while (hist.length && hist[0].role !== "user") hist.shift();
-      hist[0] = { role: "user", content: instr + "\n\n" + memTexto() + "\n\n" + contextoTela() + "\n\n" + fatosPainel() + "\n\nPedido do Adriano: " + hist[0].content };
+      hist[0] = { role: "user", content: contextoTela() + "\n\n" + fatosPainel() + "\n\nPedido do Adriano: " + hist[0].content };
+      const sistemaFixo = instr + "\n\n" + memTexto(); /* fixo → cache do Claude → resposta mais rápida */
       /* a fala mais nova sempre leva os fatos atualizados (a conversa antiga pode estar errada) */
       if (hist.length > 1) hist[hist.length - 1] = { role: "user", content: hist[hist.length - 1].content + "\n\n[" + fatosPainel() + "\nJEITO DE RESPONDER: curto, rápido e direto — no máximo 2 ou 3 frases curtas, só o essencial (números principais e a pergunta final, se precisar). Sem repetir boa noite ou senhor Adriano toda hora, sem listar tudo, sem explicar o que não foi pedido; o detalhe fica no painel do lado. Responda SÓ ao pedido atual; não volte a assuntos ou respostas anteriores. Só corrija algo que você disse antes se ESTES fatos disserem o CONTRÁRIO (\"corrigindo: …\"). Se um dado não aparece aqui, isso NÃO é contradição: não diga \"corrigindo\", não desconfie do que um agente já conferiu nesta conversa e não diga que o cliente não existe. Não diga que não tem informação se ela está aqui.]" };
       let r;
@@ -769,7 +787,7 @@ Tudo é feito aqui mesmo, pelas ligações diretas (API) do app: não existe fil
           const A = AGENTE_VOZ[chamado]; ferr = FERRAMENTAS.filter((f) => A.ferr.includes(f.name));
           hist[hist.length - 1] = { role: "user", content: hist[hist.length - 1].content + `\n\n[ORDEM: pelo assunto, você (Jarvis) passou este pedido para o agente ${A.nome}. Só o ${A.nome} trabalha nesta ordem (${A.faz}). CHAME AGORA as ferramentas liberadas do ${A.nome} para buscar o resultado real (não peça para o Adriano falar com o agente: você é quem fala com ele). Não envolva outros agentes; em fazer_pedido/fazer_agora, comece o texto com "${A.nome}: ". Depois conte ao Adriano o que o ${A.nome} trouxe. Se a ordem não for da área do ${A.nome}, diga em uma frase qual agente cuida disso e pergunte se ele quer chamar esse.]` };
         }
-        try { r = await SAMPLE(hist, { tools: ferr, cache: false, modelTier: S.tierUsado }); } finally { S.agenteChamado = null; } }
+        try { r = await SAMPLE(hist, { tools: ferr, cache: false, modelTier: S.tierUsado, system: sistemaFixo }); } finally { S.agenteChamado = null; } }
       catch (e1) {
         if (e1 && (e1.code === "rate_limited" || e1.code === "not_granted")) throw e1;
         /* falhou com as ferramentas: guarda o motivo e tenta de novo só conversando, para nunca ficar mudo */
@@ -792,7 +810,7 @@ Tudo é feito aqui mesmo, pelas ligações diretas (API) do app: não existe fil
   S.conversa.push({ de: "jv", texto: resposta });
   memSalvarConversa(); setTimeout(memAprender, 1500);
   S.fase = "parado"; render(); balao();
-  falar(resposta);
+  if ((S.vezFala || 0) === vezFala) falar(resposta); /* se ele apertou para falar enquanto eu pensava, só mostro o texto */
 }
 
 /* segurar para falar (esfera do menu) */
@@ -801,6 +819,7 @@ function comecarOuvir(ev) {
   ev.preventDefault();
   if (gravando) return;
   if (!DIT) { toast("O microfone funciona no Chrome e no app do Claude no computador. Aqui, digite para o Jarvis."); return; }
+  calarJarvis(); saudou = true; /* apertou para falar: o Jarvis cala na hora e só escuta */
   gravando = true; ditado = ""; S.fase = "ouvindo"; render(); balao();
   DIT.start().catch((e) => { gravando = false; S.fase = "parado"; render(); if (e && e.code === "not_granted") toast("Microfone recusado. Você pode digitar."); });
 }
@@ -810,7 +829,7 @@ async function pararOuvir(ev) {
   try { await DIT.stop(); } catch (e) {}
   S.fase = "parado";
   const t = ditado.trim();
-  if (t) perguntar(t, true); else { render(); balao(); toast("Não ouvi nada. Segure e fale."); }
+  if (t) perguntar(t, true); else { const g = gracinha(); S.conversa.push({ de: "jv", texto: g }); render(); balao(); falar(g); }
 }
 /* bola do menu: toque rápido = volta para a tela do Jarvis; segurar = ouve e continua na tela atual */
 let miniT = null, miniSegurou = false;
