@@ -4,7 +4,7 @@ export const AGENTES = [
   { id: "jarvis", nome: "Jarvis", papel: "Gerente: fala com você, distribui o trabalho e cuida das tarefas e lembretes", precisa: ["claude"] },
   { id: "vega", nome: "Vega", papel: "Estratégia e pesquisa de mercado: concorrentes, público e preços", precisa: ["claude"], construcao: true },
   { id: "atlas", nome: "Atlas", papel: "Google Meu Negócio: saúde do perfil, avaliações e posts", precisa: [], pronto: "Lendo o Google dos seus clientes (mesma conta do Jarvis do artefato)" },
-  { id: "iris", nome: "Íris", papel: "Criação: roteiros, artes e vídeos com narração", precisa: ["claude"], construcao: true },
+  { id: "iris", nome: "Íris", papel: "Criação: roteiro no app (você aprova) e vídeo no seu computador (você aprova de novo)", precisa: ["claude"], pronto: "Roteiro no app · vídeo pela tarefa \"Íris · Vídeos\" no seu PC" },
   { id: "luna", nome: "Luna", papel: "Posta no Instagram e Facebook (com a sua aprovação)", precisa: ["meta"], construcao: true },
   { id: "orion", nome: "Orion", papel: "Anúncios no Meta e no Google (novos sempre R$ 10/dia, pausados)", precisa: ["claude", "meta"], construcao: true },
   { id: "eco", nome: "Eco", papel: "WhatsApp e CRM (HighLevel e outros): lê, transcreve áudios e rastreia o lead", precisa: ["whatsapp"], construcao: true },
@@ -28,7 +28,7 @@ export function blocoTimeHTML(tem, esc) {
   const prontos = AGENTES.filter((a) => situacaoAgente(a, tem).rotulo === "Pronto").length;
   const linhas = AGENTES.map((a, i) => {
     const s = situacaoAgente(a, tem);
-    const extra = a.id !== "atlas" ? "" : `<div class="jm-fila" style="margin-top:8px"><button class="btn pri" data-jm-gmn-clientes style="flex:1">Ver o Google dos clientes</button></div>`
+    const extra = a.id === "iris" ? `<div class="jm-fila" style="margin-top:8px"><button class="btn" data-jm-manual="iris" style="flex:1">📘 Manual da Íris</button></div>` : a.id !== "atlas" ? "" : `<div class="jm-fila" style="margin-top:8px"><button class="btn pri" data-jm-gmn-clientes style="flex:1">Ver o Google dos clientes</button></div>`
       + (tem.google_maps ? `<div class="jm-fila" style="margin-top:6px"><input id="jmGmnBusca" placeholder="Outra empresa: nome e cidade"><button class="btn" data-jm-gmn>Ver saúde</button></div>` : `<div class="pq" style="margin-top:6px">Analisar empresas que não são clientes (concorrentes, prospecção) precisa da chave do Google Maps.</div>`);
     return `<div class="card" style="padding:12px 14px"><div style="display:flex;align-items:center;gap:12px"><span style="min-width:22px;font-weight:700;opacity:.55">${i + 1}</span><span style="width:10px;height:10px;border-radius:50%;background:${s.cor};flex:none"></span><div style="flex:1"><b style="font-size:14px">${esc(a.nome)}</b><div class="pq">${esc(a.papel)}</div><div class="pq" style="opacity:.8">${esc(s.sub)}</div></div><span class="pq">${esc(s.rotulo)}</span></div>${extra}</div>`;
   }).join("");
