@@ -1494,6 +1494,7 @@ function telaCli() {
     const ig = contaIG(cl);
     if (ig) S.redeConta = ig.page_id;
     corpo = !ig ? '<div class="vazio">Nenhum Instagram ligado a este cliente na sua chave da Meta.</div>' : (!sv.postagem ? servicoDesligado(cl, "postagem") : postagemConta(ig));
+    corpo += window.JARVIS_ARQS ? window.JARVIS_ARQS(cl) : "";
   } else if (S.svc === "anuncios") {
     const gadsH = window.JARVIS_GADS ? window.JARVIS_GADS(cl) : "";
     corpo = !cl.ads.length ? (gadsH || '<div class="vazio">Sem conta de anúncios (Meta ou Google) cadastrada para este cliente. Toque em Editar ligações.</div>') : (!sv.anuncios ? servicoDesligado(cl, "anuncios") : gadsH + anunciosCliente(cl));

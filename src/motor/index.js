@@ -12,6 +12,7 @@ import { lerChave, salvarChave } from "./cofre.js";
 import { blocoTimeHTML } from "./time.js";
 import { lerBase, salvarBase, adicionarExtra, apagarExtra } from "./empresa.js";
 import { iniciarGoogleAds } from "./googleads.js";
+import "./arquivos.js";
 import { iniciarClientes } from "./clientes.js";
 import { saudeDoPerfil, buscarEmpresas, clientesGoogle, resumoCliente } from "./google.js";
 import { config, mudarConfig } from "./config.js";

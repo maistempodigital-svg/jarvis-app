@@ -6,3 +6,5 @@ on conflict (id) do update set public = true, file_size_limit = excluded.file_si
 drop policy if exists "jarvis envia entrada" on storage.objects;
 create policy "jarvis envia entrada" on storage.objects for insert to authenticated
   with check (bucket_id = 'midias' and (storage.foldername(name))[2] = 'entrada');
+drop policy if exists "jarvis lista midias" on storage.objects;
+create policy "jarvis lista midias" on storage.objects for select to authenticated using (bucket_id = 'midias');
